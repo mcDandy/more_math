@@ -874,6 +874,11 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#MaskedSoftmaxFunc.
+    def visitMaskedSoftmaxFunc(self, ctx:MathExprParser.MaskedSoftmaxFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#SoftminFunc.
     def visitSoftminFunc(self, ctx:MathExprParser.SoftminFuncContext):
         return self.visitChildren(ctx)

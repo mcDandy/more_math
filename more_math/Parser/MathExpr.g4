@@ -579,6 +579,13 @@ func1:
 		*/
 	| SOFTMAX LPAREN expr (COMMA expr)? RPAREN	# SoftmaxFunc
 		/**
+		  masked_softmax(logits, mask, [dim]) - softmax over nonzero mask entries; zero-mask entries and fully masked slices return 0. dim defaults to the last dimension.
+		  - logits: scores (list or tensor)
+		  - mask: values broadcastable to logits; nonzero entries are included
+		  - dim: dimension to normalize (default: last)
+		*/
+	| MASKED_SOFTMAX LPAREN expr COMMA expr (COMMA expr)? RPAREN # MaskedSoftmaxFunc
+		/**
 		  softmin(x, [dim]) - applies the softmin function to x (same as softmax(-x, [dim])). dim defaults to the last dimension.
 		  - x: scores (list or tensor)
 		  - dim: dimension whose slices sum to 1 (default: last)
@@ -2066,6 +2073,7 @@ ARGSORT: 'argsort';
 ARGMIN: 'argmin';
 ARGMAX: 'argmax';
 SOFTMAX: 'softmax';
+MASKED_SOFTMAX: 'masked_softmax';
 SOFTMIN: 'softmin';
 UNIQUE: 'unique';
 FLIP: 'flip';

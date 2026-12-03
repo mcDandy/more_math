@@ -72,6 +72,25 @@ def test_scalar_ops():
     assert isinstance(res, (float, int))
 
 
+def test_masked_softmax_masks_values_and_handles_fully_masked_rows():
+    logits = torch.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+    mask = torch.tensor([[1, 0, 1], [0, 0, 0]])
+
+    result = parse_and_visit("masked_softmax(logits, mask)", {"logits": logits, "mask": mask})
+
+    assert torch.allclose(result[0], torch.tensor([0.11920292, 0.0, 0.88079708]))
+    assert torch.equal(result[1], torch.zeros(3))
+
+
+def test_masked_softmax_broadcasts_mask_and_accepts_dimension():
+    logits = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
+    mask = torch.tensor([[1, 0]])
+
+    result = parse_and_visit("masked_softmax(logits, mask, 1)", {"logits": logits, "mask": mask})
+
+    assert torch.equal(result, torch.tensor([[1.0, 0.0], [1.0, 0.0]]))
+
+
 def test_tensor_ops():
     t1 = torch.tensor([1.0, 2.0])
     t2 = torch.tensor([3.0, 4.0])

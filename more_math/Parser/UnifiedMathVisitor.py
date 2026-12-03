@@ -4576,6 +4576,18 @@ class UnifiedMathVisitor(MathExprVisitor):
             dim = self._to_int(dim_val, ctx, "softmin dim", strict=True)
         return F.softmax(-val, dim=dim)
 
+    def visitMaskedSoftmaxFunc(self, ctx):
+        logits = self._promote_to_tensor((yield ctx.expr(0))).float()
+        mask = self._promote_to_tensor((yield ctx.expr(1))).to(device=logits.device).bool()
+        dim = -1
+        if len(ctx.expr()) > 2:
+            dim = self._to_int((yield ctx.expr(2)), ctx, "masked_softmax dim", strict=True)
+        mask = torch.broadcast_to(mask, logits.shape)
+        has_valid = mask.any(dim=dim, keepdim=True)
+        safe_mask = mask | ~has_valid
+        probs = F.softmax(logits.masked_fill(~safe_mask, -torch.inf), dim=dim)
+        return torch.where(mask, probs, 0.0)
+
     def visitArgminFunc(self, ctx):
         val = (yield ctx.expr(0))
         as_position = False

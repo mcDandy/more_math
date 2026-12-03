@@ -164,6 +164,7 @@ You can also get the node from comfy manager under the name of More math.
 - `softsign(x)`: bounded activation `x / (1 + abs(x))`.
 - `sigm(x)`: sigmoid.
 - `softmax(x, [dim])`: softmax normalization.
+- `masked_softmax(logits, mask, [dim])`: softmax over nonzero mask entries; masked-out entries and fully masked slices return zero. `mask` must broadcast to `logits`; `dim` defaults to the last dimension.
 - `softmin(x, [dim])`: softmin normalization.
 - `erf(x)`: error function.
 - `erfc(x)`: complementary error function, `1 - erf(x)`, evaluated directly for better tail accuracy.

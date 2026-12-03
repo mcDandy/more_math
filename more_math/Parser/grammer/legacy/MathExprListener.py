@@ -1565,6 +1565,15 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#MaskedSoftmaxFunc.
+    def enterMaskedSoftmaxFunc(self, ctx:MathExprParser.MaskedSoftmaxFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#MaskedSoftmaxFunc.
+    def exitMaskedSoftmaxFunc(self, ctx:MathExprParser.MaskedSoftmaxFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#SoftminFunc.
     def enterSoftminFunc(self, ctx:MathExprParser.SoftminFuncContext):
         pass

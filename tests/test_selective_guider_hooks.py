@@ -5,7 +5,7 @@ import torch
 from more_math.SelectiveGuiderMathNode import SelectiveGuiderMathNode
 
 
-def make_guider(hook_target, layer_x=0):
+def make_guider(hook_target, layer_x=0, all_layers=False):
     guider = SimpleNamespace(model_options={})
     SelectiveGuiderMathNode.execute(
         V=guider,
@@ -13,6 +13,7 @@ def make_guider(hook_target, layer_x=0):
         Expression="inp + 1",
         hook_target=hook_target,
         layer_x=layer_x,
+        all_layers=all_layers,
     )
     return guider
 
@@ -38,6 +39,35 @@ def test_attention_input_hook_transforms_projected_qkv():
 
     assert torch.equal(result, torch.ones_like(q))
     assert all(torch.equal(tensor, torch.ones_like(q)) for tensor in seen)
+
+
+def test_attention_target_can_transform_every_layer_of_selected_kind():
+    options = make_guider("double_block_attn", all_layers=True).model_options["transformer_options"]
+    override = options["optimized_attention_override"]
+
+    def original(q, k, v, heads, **kwargs):
+        return q
+
+    for layer_id in (0, 3):
+        result = override(
+            original,
+            torch.zeros(1, 2, 3, 4),
+            torch.zeros(1, 2, 3, 4),
+            torch.zeros(1, 2, 3, 4),
+            2,
+            transformer_options={"block": ("double", layer_id), "block_type": "double", "block_index": layer_id},
+        )
+        assert torch.equal(result, torch.ones_like(result))
+
+    result = override(
+        original,
+        torch.zeros(1, 2, 3, 4),
+        torch.zeros(1, 2, 3, 4),
+        torch.zeros(1, 2, 3, 4),
+        2,
+        transformer_options={"block": ("single", 3), "block_type": "single", "block_index": 3},
+    )
+    assert torch.equal(result, torch.zeros_like(result))
 
 
 def test_attention_qkv_targets_transform_only_the_selected_tensor():

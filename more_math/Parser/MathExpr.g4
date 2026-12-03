@@ -1655,123 +1655,123 @@ funcN:
 
 funcNoise:
 		/**
-		  random_normal(seed, [shape]) - generates normally distributed random noise
-		  - seed: random seed; the same seed always gives the same values
+		  random_normal(seed, [shape]) - generates standard normally distributed random noise
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - shape: output shape as a list (default: the shape of the node's input)
 		*/
 	NOISE LPAREN expr (COMMA expr)? RPAREN				# NoiseFunc
 		/**
-		  pink_noise(seed, [shape]) - generates deterministic pink noise (approximately 1/f power spectrum) with zero mean and unit variance per row
-		  - seed: random seed; the same seed always gives the same values
+		  pink_noise(seed, [shape]) - generates seeded pink noise (approximately 1/f power spectrum), normalized to zero mean and unit variance along the last dimension
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - shape: output shape as a list (default: the shape of the node's input)
 		*/
 	| PINK_NOISE LPAREN expr (COMMA expr)? RPAREN		# PinkNoiseFunc
 		/**
-		  brown_noise(seed, [shape]) - generates deterministic brown noise (approximately 1/f^2 power spectrum) with zero mean and unit variance per row
-		  - seed: random seed; the same seed always gives the same values
+		  brown_noise(seed, [shape]) - generates seeded brown noise (approximately 1/f^2 power spectrum), normalized to zero mean and unit variance along the last dimension
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - shape: output shape as a list (default: the shape of the node's input)
 		*/
 	| BROWN_NOISE LPAREN expr (COMMA expr)? RPAREN		# BrownNoiseFunc
 		/**
-		  random_uniform(seed, [shape]) - generates uniformly distributed random noise
-		  - seed: random seed; the same seed always gives the same values
+		  random_uniform(seed, [shape]) - generates uniform random values in [0, 1)
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - shape: output shape as a list (default: the shape of the node's input)
 		*/
 	| RAND LPAREN expr (COMMA expr)? RPAREN				# RandFunc
 		/**
 		  random_exponential(seed, rate, [shape]) - generates exponentially distributed random values
-		  - seed: random seed; the same seed always gives the same values
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - rate: events per unit; the mean is 1 / rate; a tensor or list applies per element
-		  - shape: output shape as a list (defaults to the broadcast shape of rate when tensor/list, otherwise the node input shape)
+		  - shape: output shape as a list (defaults to non-scalar rate's broadcast shape; scalar parameters use the node input shape)
 		*/
 	| EXPONENTIAL LPAREN expr COMMA expr (COMMA expr)? RPAREN	# ExponentialFunc
 		/**
-		  random_bernoulli(seed, probability, [shape]) - generates Bernoulli distributed random values (0 or 1). Probability can be a tensor
-		  - seed: random seed; the same seed always gives the same values
-		  - probability: chance of a 1; a tensor gives one probability per element and sets the shape
-		  - shape: output shape as a list (default: the shape of the node's input)
+		  random_bernoulli(seed, probability, [shape]) - generates Bernoulli distributed random values (0 or 1)
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
+		  - probability: chance of a 1; a tensor gives one probability per element and sets the output shape
+		  - shape: output shape for a scalar probability (default: the shape of the node's input)
 		*/
 	| BERNOULLI LPAREN expr COMMA expr (COMMA expr)? RPAREN		# BernoulliFunc
 		/**
 		  random_poisson(seed, rate, [shape]) - generates Poisson distributed random values.
-		  - seed: random seed; the same seed always gives the same values
-		  - rate: expected count; a tensor gives one rate per element and sets the shape
-		  - shape: output shape as a list (default: the shape of the node's input)
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
+		  - rate: expected count; a tensor gives one rate per element and sets the output shape
+		  - shape: output shape for a scalar rate (default: the shape of the node's input)
 		*/
 	| POISSON LPAREN expr COMMA expr (COMMA expr)? RPAREN		# PoissonFunc
 		/**
 		  random_cauchy(seed, median, sigma, [shape]) - generates Cauchy distributed random values.
-		  - seed: random seed; the same seed always gives the same values
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - median: centre of the distribution; tensors/lists apply per element
 		  - sigma: half width at half maximum; tensors/lists apply per element
-		  - shape: output shape (defaults to the broadcast shape of tensor/list parameters, otherwise the node input shape)
+		  - shape: output shape (defaults to the broadcast shape of non-scalar tensor/list parameters; scalar parameters use the node input shape)
 		*/
 	| CAUCHY LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# CauchyFunc
 		/**
 		  random_log_normal(seed, mean, std, [shape]) - generates log-normally distributed random values.
-		  - seed: random seed; the same seed always gives the same values
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - mean: mean of the underlying normal distribution; tensors/lists apply per element
 		  - std: standard deviation of the underlying normal distribution; tensors/lists apply per element
-		  - shape: output shape (defaults to the broadcast shape of tensor/list parameters, otherwise the node input shape)
+		  - shape: output shape (defaults to the broadcast shape of non-scalar tensor/list parameters; scalar parameters use the node input shape)
 		*/
 	| LOGNORMAL LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# LogNormalFunc
 		/**
 		  random_gamma(seed, concentration, scale, [shape]) - generates Gamma distributed random values.
-		  - seed: random seed; the same seed always gives the same values
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - concentration: shape (concentration) k; tensors/lists apply per element
 		  - scale: scale theta; the mean is k * theta; tensors/lists apply per element
-		  - shape: output shape (defaults to the broadcast shape of tensor/list parameters, otherwise the node input shape)
+		  - shape: output shape (defaults to the broadcast shape of non-scalar tensor/list parameters; scalar parameters use the node input shape)
 		*/
 	| GAMMADIST LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# GammaDistFunc
 		/**
 		  random_beta(seed, alpha, beta, [shape]) - generates Beta distributed random values
-		  - seed: random seed; the same seed always gives the same values
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - alpha: first concentration; tensors/lists apply per element
 		  - beta: second concentration; tensors/lists apply per element
-		  - shape: output shape (defaults to the broadcast shape of tensor/list parameters, otherwise the node input shape)
+		  - shape: output shape (defaults to the broadcast shape of non-scalar tensor/list parameters; scalar parameters use the node input shape)
 		*/
 	| BETADIST LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# BetaDistFunc
 		/**
 		  random_laplace(seed, loc, scale, [shape]) - generates Laplace distributed random values
-		  - seed: random seed; the same seed always gives the same values
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - loc: centre of the distribution; tensors/lists apply per element
 		  - scale: spread (diversity); tensors/lists apply per element
-		  - shape: output shape (defaults to the broadcast shape of tensor/list parameters, otherwise the node input shape)
+		  - shape: output shape (defaults to the broadcast shape of non-scalar tensor/list parameters; scalar parameters use the node input shape)
 		*/
 	| LAPLACEDIST LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# LaplaceDistFunc
 		/**
 		  random_gumbel(seed, loc, scale, [shape]) - generates Gumbel distributed random values
-		  - seed: random seed; the same seed always gives the same values
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - loc: mode of the distribution; tensors/lists apply per element
 		  - scale: spread; tensors/lists apply per element
-		  - shape: output shape (defaults to the broadcast shape of tensor/list parameters, otherwise the node input shape)
+		  - shape: output shape (defaults to the broadcast shape of non-scalar tensor/list parameters; scalar parameters use the node input shape)
 		*/
 	| GUMBELDIST LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# GumbelDistFunc
 		/**
 		  random_weibull(seed, scale, concentration, [shape]) - generates Weibull distributed random values
-		  - seed: random seed; the same seed always gives the same values
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - scale: scale lambda; tensors/lists apply per element
 		  - concentration: shape k; tensors/lists apply per element
-		  - shape: output shape (defaults to the broadcast shape of tensor/list parameters, otherwise the node input shape)
+		  - shape: output shape (defaults to the broadcast shape of non-scalar tensor/list parameters; scalar parameters use the node input shape)
 		*/
 	| WEIBULLDIST LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# WeibullDistFunc
 		/**
 		  random_chi2(seed, df, [shape]) - generates Chi-squared distributed random values
-		  - seed: random seed; the same seed always gives the same values
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - df: degrees of freedom; a tensor/list applies per element
-		  - shape: output shape (defaults to df shape when tensor/list, otherwise the node input shape)
+		  - shape: output shape (defaults to non-scalar df shape, otherwise the node input shape)
 		*/
 	| CHI2DIST LPAREN expr COMMA expr (COMMA expr)? RPAREN	# Chi2DistFunc
 		/**
 		  random_studentt(seed, df, [shape]) - generates Student-t distributed random values
-		  - seed: random seed; the same seed always gives the same values
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - df: degrees of freedom; a tensor/list applies per element
-		  - shape: output shape (defaults to df shape when tensor/list, otherwise the node input shape)
+		  - shape: output shape (defaults to non-scalar df shape, otherwise the node input shape)
 		*/
 	| STUDENTTDIST LPAREN expr COMMA expr (COMMA expr)? RPAREN	# StudentTDistFunc
 		/**
 		  random_binomial(seed, n, p, [shape]) - generates Binomial distributed random values
-		  - seed: random seed; the same seed always gives the same values
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - n: number of trials
 		  - p: probability of success
 		  - shape: output shape as a list (default: the shape of the node's input)
@@ -1779,49 +1779,49 @@ funcNoise:
 	| BINOMIALDIST LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# BinomialDistFunc
 		/**
 		  perlin_noise(seed, scale, [octaves], [offset], [shape]) - generates Perlin gradient noise in 0-1 (default 1 octave)
-		  - seed: random seed; the same seed always gives the same values
-		  - scale: feature size in elements; larger values give smoother noise
-		  - octaves: number of detail layers, each half the size of the previous (default: 1)
-		  - offset: shift of the sampling grid, one value per dimension (default: 0)
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
+		  - scale: scalar feature size in elements; larger values give smoother noise
+		  - octaves: scalar number of detail layers, each half the size of the previous (default: 1)
+		  - offset: scalar or per-dimension list/tensor shifting the sampling grid (default: 0)
 		  - shape: output shape as a list (default: the shape of the node's input)
 		*/
 	| PERLIN LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN		# PerlinFunc
 		/**
 		  cellular_noise(seed, scale, [jitter], [offset], [shape]) - generates Cellular/Voronoi noise in 0-1: distance to the nearest feature point (jitter 0-1, default 0.5)
-		  - seed: random seed; the same seed always gives the same values
-		  - scale: cell size in elements
-		  - jitter: 0-1 randomness of the cell points (default: 0.5)
-		  - offset: shift of the sampling grid, one value per dimension (default: 0)
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
+		  - scale: scalar cell size in elements
+		  - jitter: scalar 0-1 randomness of the cell points (default: 0.5; clamped to 0..1)
+		  - offset: scalar or per-dimension list/tensor shifting the sampling grid (default: 0)
 		  - shape: output shape as a list (default: the shape of the node's input)
 		*/
 	| CELLULAR LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN		# CellularFunc
 		/**
 		  plasma_noise(seed, scale, [octaves], [offset], [shape]) - generates Plasma/Turbulence noise in 0-1 - same as perlin but default octaves 4
-		  - seed: random seed; the same seed always gives the same values
-		  - scale: feature size in elements; larger values give smoother noise
-		  - octaves: number of detail layers, each half the size of the previous (default: 4)
-		  - offset: shift of the sampling grid, one value per dimension (default: 0)
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
+		  - scale: scalar feature size in elements; larger values give smoother noise
+		  - octaves: scalar number of detail layers, each half the size of the previous (default: 4)
+		  - offset: scalar or per-dimension list/tensor shifting the sampling grid (default: 0)
 		  - shape: output shape as a list (default: the shape of the node's input)
 		*/
 	| PLASMA LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN		# PlasmaFunc
 		/**
 		  ridged_noise(seed, scale, [octaves], [offset], [shape]) - generates ridged multi-fractal noise in 0-1 (default 4 octaves)
-		  - seed: random seed; the same seed always gives the same values
-		  - scale: feature size in elements; larger values give smoother noise
-		  - octaves: number of detail layers, each half the size of the previous (default: 4)
-		  - offset: shift of the sampling grid, one value per dimension (default: 0)
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
+		  - scale: scalar feature size in elements; larger values give smoother noise
+		  - octaves: scalar number of detail layers, each half the size of the previous (default: 4)
+		  - offset: scalar or per-dimension list/tensor shifting the sampling grid (default: 0)
 		  - shape: output shape as a list (default: the shape of the node's input)
 		*/
 	| RIDGED LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN		# RidgedFunc
 		/**
 		  domain_warp_noise(seed, scale, warp_scale, warp_strength, [octaves], [warp_octaves], [offset], [shape]) - generates domain warped Perlin noise in 0-1 (defaults: 4 octaves, 2 warp octaves)
-		  - seed: random seed; the same seed always gives the same values
-		  - scale: feature size in elements; larger values give smoother noise
-		  - warp_scale: feature size of the warp field in elements
-		  - warp_strength: how far the warp field displaces the coordinates
-		  - octaves: detail layers of the base noise (default: 4)
-		  - warp_octaves: detail layers of the warp field (default: 2)
-		  - offset: shift of the sampling grid, one value per dimension (default: 0)
+		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
+		  - scale: scalar feature size in elements; larger values give smoother noise
+		  - warp_scale: scalar feature size of the warp field in elements
+		  - warp_strength: scalar distance the warp field displaces coordinates
+		  - octaves: scalar detail layers of the base noise (default: 4)
+		  - warp_octaves: scalar detail layers of the warp field (default: 2)
+		  - offset: scalar or per-dimension list/tensor shifting the sampling grid (default: 0)
 		  - shape: output shape as a list (default: the shape of the node's input)
 		*/
 	| DOMAIN_WARP LPAREN expr COMMA expr COMMA expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN	# DomainWarpFunc;

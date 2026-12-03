@@ -33,7 +33,7 @@ class ModelMathNode(io.ComfyNode):
                     options=["do nothing","error","tile", "pad"],
                     display_name="on size mismatch",
                     default="error",
-                    tooltip="How to handle mismatched layer counts. For models, this usually defaults to broadcast (zero for missing layers)."
+                    tooltip="How to handle mismatched layer counts."
                 ),
                 io.Boolean.Input(
                     id="dict_mode",

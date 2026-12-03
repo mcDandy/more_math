@@ -21,8 +21,8 @@ You can also get the node from comfy manager under the name of More math.
 ## Features
 
 - Functions and variables in math expressions.
-- Conversion between `INT` and `FLOAT`, `INT` and `BOOLEAN`, and `AUDIO` and `IMAGE`
-  - image/audio conversion encodes frequency content into RGB channels.
+- Conversion between `INT` and `FLOAT`, `INT` and `BOOLEAN`, and `AUDIO` and `IMAGE`.
+  - Audio/spectrogram conversion encodes the STFT real part, log magnitude, and imaginary part into RGB; audio channels are stacked vertically. The inverse uses the real and imaginary channels and ignores log magnitude.
 - Node support for `FLOAT`, `STRING`, `CONDITIONING`, `LATENT`, `IMAGE`, `MASK`, `NOISE`, `AUDIO`, `VIDEO`, `MODEL`, `CLIP`, `VAE`, `SIGMAS`, and `GUIDER`.
 - Vector math with list literals `[v1, v2, ...]` and mixed operations between lists, scalars, and tensors.
 - Custom functions `funcname(variable, variable, ...)->expression;`
@@ -100,11 +100,7 @@ You can also get the node from comfy manager under the name of More math.
   - vector math is supported,
   - lists can broadcast across tensor operations in many cases,
   - lists can be used for color triples, coordinates, kernel sizes, and permutations.
-- **Length Mismatch Handling**: All math nodes (except Model, Clip, Vae which default to broadcast) include a `length_mismatch` option to handle inputs with different batch sizes, sample counts, or list lengths. The target length is determined by the **maximum length** among all provided inputs (`a`, `b`, `c`, `d`).
-  - `do nothing`: dones **no validation** on input
-  - `tile`: Repeats shorter inputs to match the maximum length.
-  - `error` (Default): Raises a `ValueError` if any input lengths differ.
-  - `pad`: Shorter inputs are padded with zeros to match the maximum length.
+- **Length Mismatch Handling**: Math nodes that process batched values expose `length_mismatch`; the default is `error`. `do nothing` leaves input sizes unchanged, `tile` repeats shorter inputs, and `pad` fills missing entries with zeros. Model, CLIP, and VAE nodes also expose the option for layer-count mismatches.
 
 ## Functions
 
@@ -350,42 +346,37 @@ You can also get the node from comfy manager under the name of More math.
 ### 6) Random & Noise
 
 #### 6.1 Random Distributions
-- All random generators are seeded and deterministic for a given seed.
-- All use the current node shape by default (based on shape of input to the node), but an optional trailing `shape` argument can be provided to specify a different output shape.
-- All use a `rand<dist>(...)` / `random_<distribution>(...)` naming convention, but the argument list before `[shape]` differs per distribution - see each entry below.
-- `noise(seed, [shape])` / `randn` / `random_normal`: normal distribution. Same generator as in `Random Noise` node.
-- `rand(seed, [shape])` / `randu` / `random_uniform`: uniform distribution.
-- `rande(seed, lambda, [shape])` / `random_exponential`: exponential distribution.
-- `randc(seed, median, sigma, [shape])` / `random_cauchy`: Cauchy distribution.
-- `randln(seed, mean, std, [shape])` / `random_log_normal`: log-normal distribution.
-- `randb(seed, probability, [shape])` / `random_bernoulli`: Bernoulli distribution.
+- Random distributions use the supplied seed for repeatable samples on the same device and PyTorch backend.
+- Scalar parameters use the node input shape by default; pass a trailing `shape` list to request another output shape.
+- Exponential, Cauchy, log-normal, Gamma, Beta, Laplace, Gumbel, Weibull, chi-squared, and Student’s t accept tensor or list distribution parameters and apply them elementwise. Non-scalar parameters infer their broadcast shape; a 0-D or single-element tensor remains scalar. With an explicit `shape`, parameters must broadcast to that shape.
+- Bernoulli accepts a tensor of per-element probabilities and Poisson accepts a tensor of per-element rates; each tensor determines the output shape. Their optional `shape` is used for scalar parameters.
+- The `rand<dist>(...)` and `random_<distribution>(...)` aliases use the same function; see the entries for parameter names and behavior.
+- `noise(seed, [shape])` / `randn` / `random_normal`: standard normal noise; same seeded generator as the `Random Noise` node.
+- `rand(seed, [shape])` / `randu` / `random_uniform`: uniform samples in `[0, 1)`.
+- `rande(seed, rate, [shape])` / `random_exponential`: exponential distribution with mean `1 / rate`; tensor/list rates apply elementwise.
+- `randc(seed, median, sigma, [shape])` / `random_cauchy`: Cauchy distribution; tensor/list parameters apply elementwise.
+- `randln(seed, mean, std, [shape])` / `random_log_normal`: log-normal distribution; `mean` and `std` describe the underlying normal distribution and may be tensors/lists.
+- `randb(seed, probability, [shape])` / `random_bernoulli`: Bernoulli distribution; tensor probabilities set the output shape.
 - `randbin(seed, n, p, [shape])` / `random_binomial`: binomial distribution.
-- `randp(seed, lambda, [shape])` / `random_poisson`: Poisson distribution.
-- `randg(seed, shape_param, scale, [shape])` / `random_gamma`: gamma distribution.
-- `randbeta(seed, alpha, beta, [shape])` / `random_beta`: beta distribution.
-- `randl(seed, loc, scale, [shape])` / `random_laplace`: Laplace distribution.
-- `randgumbel(seed, loc, scale, [shape])` / `random_gumbel`: Gumbel distribution.
-- `randw(seed, scale, concentration, [shape])` / `random_weibull`: Weibull distribution.
-- `randchi2(seed, df, [shape])` / `random_chi2`: chi-squared distribution.
-- `randt(seed, df, [shape])` / `random_studentt`: Student’s t distribution.
-- `pink_noise(seed, [shape])` / `pink`: deterministic pink noise with an approximately `1/f` power spectrum.
-- `brown_noise(seed, [shape])` / `brown`: deterministic brown noise with an approximately `1/f^2` power spectrum.
-- Pink and brown noise are normalized to zero mean and unit variance independently along the last dimension; shorter dimensions fall back to seeded white noise.
+- `randp(seed, rate, [shape])` / `random_poisson`: Poisson distribution; tensor rates set the output shape.
+- `randg(seed, concentration, scale, [shape])` / `random_gamma`: Gamma distribution; tensor/list parameters apply elementwise.
+- `randbeta(seed, alpha, beta, [shape])` / `random_beta`: Beta distribution; tensor/list parameters apply elementwise.
+- `randl(seed, loc, scale, [shape])` / `random_laplace`: Laplace distribution; tensor/list parameters apply elementwise.
+- `randgumbel(seed, loc, scale, [shape])` / `random_gumbel`: Gumbel distribution; tensor/list parameters apply elementwise.
+- `randw(seed, scale, concentration, [shape])` / `random_weibull`: Weibull distribution; tensor/list parameters apply elementwise.
+- `randchi2(seed, df, [shape])` / `random_chi2`: chi-squared distribution; tensor/list `df` applies elementwise.
+- `randt(seed, df, [shape])` / `random_studentt`: Student’s t distribution; tensor/list `df` applies elementwise.
+- `pink_noise(seed, [shape])` / `pink`: seeded pink noise with an approximately `1/f` power spectrum.
+- `brown_noise(seed, [shape])` / `brown`: seeded brown noise with an approximately `1/f^2` power spectrum.
+- Pink and brown noise are normalized to zero mean and unit variance independently along the last dimension; a last dimension shorter than two values falls back to seeded white noise.
 
 #### 6.2 Procedural Noise
-All procedural noises return values in `0..1`.
-- `perlin(seed, scale, [octaves, [offset, [shape]]])` / `perlin_noise`:
-  - smooth gradient noise,
-  - supports arbitrary dimensional grids.
-- `voronoi(seed, scale, [jitter], [offset], [shape])` / `cellular` / `worley` / `voronoi_noise` / `cellular_noise`:
-  - cellular / Voronoi noise,
-  - `jitter` is clamped to `0..1`.
-- `plasma(seed, scale, [octaves, [offset, [shape]]])` / `turbulence` / `plasma_noise`:
-  - high-frequency turbulence-style noise.
-- `ridged(seed, scale, [octaves, [offset, [shape]]])` / `ridged_noise`:
-  - ridged multifractal noise with sharp peaks and mountain-like structures.
-- `domain_warp(seed, scale, warp_scale, warp_strength, [octaves, [warp_octaves, [offset, [shape]]]])` / `domain_warp_noise`:
-  - domain-warped noise for breaking up regular patterns and adding complex organic detail.
+All procedural noises return values in `0..1`. Their scales, jitter, warp strength, and octave counts are scalar controls, not per-element parameter tensors. `offset` may be a scalar or a list/tensor of coordinate offsets, one per grid dimension; it shifts the sampling grid rather than scaling individual noise values.
+- `perlin(seed, scale, [octaves, [offset, [shape]]])` / `perlin_noise`: smooth gradient noise on arbitrary-dimensional grids; `scale` is scalar and `offset` is per dimension.
+- `voronoi(seed, scale, [jitter], [offset], [shape])` / `cellular` / `worley` / `voronoi_noise` / `cellular_noise`: cellular/Voronoi noise; `scale` and `jitter` are scalar, and `jitter` is clamped to `0..1`.
+- `plasma(seed, scale, [octaves, [offset, [shape]]])` / `turbulence` / `plasma_noise`: high-frequency turbulence-style noise; scale and octave count are scalar.
+- `ridged(seed, scale, [octaves, [offset, [shape]]])` / `ridged_noise`: ridged multifractal noise with sharp peaks; scale and octave count are scalar.
+- `domain_warp(seed, scale, warp_scale, warp_strength, [octaves, [warp_octaves, [offset, [shape]]]])` / `domain_warp_noise`: domain-warped noise; scale, warp scale/strength, and octave counts are scalar.
 
 #### 6.3 Noise Schedules
 Same schedules as ComfyUI's scheduler nodes, as a tensor of sigmas for the `SIGMAS` node.
@@ -462,15 +453,15 @@ Same schedules as ComfyUI's scheduler nodes, as a tensor of sigmas for the `SIGM
 - `timestamp()` / `now`: current Unix timestamp.
 - `int(x)`: convert to int32 or nested int values.
 - `float(x)`: convert to float or nested float values.
-- `as_nested(x)` / `as_nested_tensor`: convert list to a nested tensor. Usefull for video+audio models. Values do not need to be in the same or compatible shape.
+- `as_nested(x)` / `as_nested_tensor`: convert a list to a nested tensor, useful for video/audio models. Values can have different, incompatible shapes.
 
 ___
 
 ### 11) Generators
-- `text_image(text, font, size, [max_width], [weight], [rotation_angle], [line_spacing], [italic], [underline])` - renders text to an 2D tensor
-  - `font` is a font file path or an installed font name; installed fonts are scanned once, so restart ComfyUI after installing new ones,
+- `text_image(text, font, size, [max_width], [weight], [rotation_angle], [line_spacing], [italic], [underline])` - renders text to a 2D tensor with values in `0..1`.
+  - `font` is an installed font name or a font file in a system font folder or the ComfyUI input folder; installed fonts are scanned once, so restart ComfyUI after installing new ones,
   - if the requested weight or italic face is missing, bold and italic are synthesized from the regular face.
-- `coordinates(shape, dim, [dtype])` / `coords` - generates a tensor whose values are the coordinates of each element along the specified dimension. dtype is copied from tensor at that position. Default is float32.
+- `coordinates(shape, dim, [dtype])` / `coords` - generates a tensor whose values are the coordinates of each element along the specified dimension. The optional dtype template supplies the output dtype; defaults to float32.
 
 
 ---
@@ -554,42 +545,31 @@ ___
    - `current_step` - current step index, `0..steps`
    - `sample` - tensor input to guider or output from sampling
 
-## SelectiveGuiderMathNode (hooking)
+## Selective Guider Math (runtime hooks)
 
-Adds support for hooking into specific layers/blocks of the model during guided diffusion.
+Connect this node after a Guider and send its output Guider to the sampler. The expression runs on selected model activations when sampling invokes the corresponding hook; it changes those activations for that call, not the model weights. Hooks only run when the model exposes the relevant ComfyUI patch point. The second output is the More Math stack, which can be passed to another stack-aware node.
 
-Current implementation details:
-
-- `hook_target` supports runtime filtering in node UI.
-- Non-negative `layer_x` values select that index; negative values count from the end when the hook exposes a total layer count. Hooks without a valid index are skipped.
+- `hook_target` selects `all`, `dit_block`, `unet_block`, `input_block`, `input_block_after_skip`, `output_block`, `middle_patch`, `middle_block`, `post_input`, `noise_refiner`, `attn_input`, `attn_q`, `attn_k`, `attn_v`, `attn1`, `attn2`, `double_block_attn`, `single_block_attn`, `model_begin`, or `model_end`.
+- By default, non-negative `layer_x` selects that index; negative values count from the end only when the hook can determine the total layer count. Enable `all_layers` to apply the selected target to every matching layer instead. For example, choose `double_block_attn` and enable `all_layers` to process every double-block attention output.
 - For guiders with `original_conds`, base conditions are restored before reattaching hooks to avoid hook accumulation across reruns/interrupted runs.
-- Active hook paths currently include:
-  - Projected attention inputs (`attn_input`, `attn_q`, `attn_k`, `attn_v`) and attention outputs (`attn1` / `attn2` / `double_block_attn` / `single_block_attn` / `attn_unknown`)
-  - DiT block replace (`dit.double_block`, `dit.single_block`)
-  - UNet block patches (`input_block`, `input_block_after_skip`, `middle_patch`, `middle_block`, `output_block`)
-  - Post-input image and text streams (`post_input`)
-  - Lumina noise-refiner layers (`noise_refiner`)
-  - Timestep embedding start via `emb_patch` (`block_name="time_emb"`, `layer_x=0`)
-  - Whole-model edges via diffusion-model wrapper (`model_begin`, `model_end`)
-- `all` includes every applicable hook path. Individual targets are available when an expression should run at only one stage.
-- Hook availability depends on the model architecture. For example, `noise_refiner` is used by Lumina models that expose that patch point; unsupported models simply do not invoke it.
-- `attn_input` runs after Q/K/V projection on attention calls routed through ComfyUI's optimized-attention override, applying the expression independently to each tensor. `attn_q`, `attn_k`, and `attn_v` apply it only to the named tensor. `inp` is the current tensor and `q`, `k`, and `v` are the original projected values.
-- `post_input` applies the expression independently to available `img` and `txt` streams after model input projections. Models without one of those streams only invoke it for the stream they provide.
+- Hook paths include:
+  - Attention projections (`attn_input`, `attn_q`, `attn_k`, `attn_v`) and attention outputs (`attn1`, `attn2`, `double_block_attn`, `single_block_attn`). An output may also be labeled `attn_unknown`; it is reached by `all`, not a selectable target.
+  - DiT block outputs (`dit_block`), transformed after the original block runs.
+  - UNet patches: `unet_block` applies the available broad UNet patches, including timestep embedding; individual targets are `input_block`, `input_block_after_skip`, `output_block`, `middle_patch`, and `middle_block`.
+  - Post-input image/text streams (`post_input`), Lumina noise-refiner layers (`noise_refiner`), and diffusion-model edges (`model_begin`, `model_end`).
+- `all` registers every applicable hook. At attention calls it applies the expression to Q, K, and V before attention and to the attention output afterward. `attn_input` and `attn_q`/`attn_k`/`attn_v` modify projections only; `attn1`, `attn2`, `double_block_attn`, and `single_block_attn` modify attention outputs only.
+- Hook availability depends on the model architecture and the patch points it exposes. For example, `noise_refiner` applies only to models with that patch point.
+- `inp` is the tensor currently being transformed. For attention-input hooks it is the selected projected Q/K/V tensor; `q`, `k`, and `v` expose the projected attention tensors. For attention-output hooks, `inp` is the attention result.
+- `post_input` applies the expression independently to each available `img` and `txt` stream after model input projections; models may provide only one of them.
 - `input_block` runs before an input block's output is saved for the skip connection. `input_block_after_skip` runs after that save and changes the continuing hidden state, not the saved skip tensor. `output_block` runs before the output block's hidden state is merged with its skip tensor. `middle_patch` runs at supported transformer middle patches; `middle_block` runs after the complete UNet middle module.
 
-### Side behavior (positive / negative)
+### Conditioning side
 
-When guider has `original_conds`, hooks are attached separately for:
+When the Guider exposes `original_conds`, hooks are attached separately to positive and negative conditions. Otherwise, side information is inferred from runtime conditioning metadata when available.
 
-- `positive`
-- `negative`
-
-Runtime variables expose side information:
-
-- `cond_side`: `"positive" | "negative" | "mixed" | "unknown"`
-- `cond_index`: `0 | 1 | -1`
-- `is_positive`: `1.0` or `0.0`
-- `is_negative`: `1.0` or `0.0`
+- `cond_side`: `"positive"`, `"negative"`, `"mixed"`, or `"unknown"`.
+- `cond_index`: `0` for positive, `1` for negative, and `-1` for mixed or unknown.
+- `is_positive` and `is_negative`: `1.0` for the matching side, otherwise `0.0`.
 
 ### Variable reference (`SelectiveGuiderMathNode`)
 
@@ -603,11 +583,11 @@ The following variables are available in `Expression`.
 | `F` | list/tensor | Collection of all float inputs. |
 | `D0..Dn` | tensor | Per-dimension index tensors from `generate_dim_variables`. |
 | `S0..Sn` | float | Per-dimension sizes from `generate_dim_variables`. |
-| `hook_kind` | string | Active hook identifier, including `attn_input`, attention output kinds, `dit_block`, UNet stage kinds, `noise_refiner`, `model_begin`, and `model_end`. |
+| `hook_kind` | string | Active hook identifier, including `attn_input`, `attn_q`/`attn_k`/`attn_v`, attention output kinds, `dit_block`, UNet patch kinds, `post_input`, `noise_refiner`, and model edges. |
 | `hook_domain` | string | High-level domain: `attention`, `attention_input`, `diffusion`, or `unknown`. |
 | `stream_name` | string | `img` or `txt` for `post_input` hooks. |
 | `attn_kind` | string | Attention kind: `attn1`, `attn2`, `double_block_attn`, `single_block_attn`, `attn_unknown`, or `none` outside attention hooks. |
-| `transformer_index` | float | Attention sub-block index inside a UNet block (`-1` if unavailable). |
+| `transformer_index` | float | Attention sub-block index inside a UNet block; falls back to `layer_id` when unavailable. |
 | `is_attn1` | float (0/1) | `1` when current hook is `attn1`, else `0`. |
 | `is_attn2` | float (0/1) | `1` when current hook is `attn2`, else `0`. |
 | `is_attn1_hook` | float (0/1) | `1` when `attn_kind=="attn1"`, else `0`. |
@@ -619,7 +599,7 @@ The following variables are available in `Expression`.
 | `layer_id` | float | Numeric block/layer id used by current hook context. |
 | `layer` | float | Alias of `layer_id`. |
 | `i` | float | Alias of `layer_id`. |
-| `layer_key` | string | Composite identifier for debug/filtering (for example `output.6.attn2.0`, `unet.time_emb.0`, `model.begin`). |
+| `layer_key` | string | Composite identifier for debug/filtering (for example `output.6.attn2.0`, `unet.unet_block.time_emb.0`, `model.begin`). |
 | `total_blocks` | float | Total blocks in stream if available, otherwise `-1`. |
 | `has_qkv` | float (0/1) | `1` in attention hooks where `q/k/v` are valid; `0` in diffusion/block hooks. |
 | `q` | tensor | Query tensor in attention hooks; fallback placeholder otherwise. |
@@ -633,36 +613,25 @@ The following variables are available in `Expression`.
 | `activation_h` | float | Height dimension from `activations_shape[2]` (or `-1`). |
 | `activation_w` | float | Width dimension from `activations_shape[3]` (or `-1`). |
 | `attn_mode` | string | Legacy compatibility field (default `unknown`). |
-| `attention_relation` | string | Inferred semantic relation: `self`, `cross`, or `unknown`. |
-| `is_self_attention` | float (0/1) | `1` when the active attention is self-attention. |
-| `is_cross_attention` | float (0/1) | `1` when the active attention is cross-attention. |
-| `has_context` | float (0/1) | `1` when attention context appears to be present. |
-| `query_tokens` | float | Query sequence length. |
-| `context_tokens` | float | Context sequence length. |
-| `value_tokens` | float | Value sequence length. |
-| `activation_rank` | float | Rank of `activations_shape`. |
+| `attention_relation` | string | Inferred `self`, `cross`, or `unknown`; use only when `has_qkv` is `1`. The inference compares query and key token counts, so it is a heuristic, not a guarantee of model semantics. |
+| `is_self_attention` | float (0/1) | Heuristic self-attention flag; use only when `has_qkv` is `1`. |
+| `is_cross_attention` | float (0/1) | Heuristic cross-attention flag; use only when `has_qkv` is `1`. |
+| `has_context` | float (0/1) | Indicates a key/context tensor is present; meaningful for attention hooks when `has_qkv` is `1`. |
+| `query_tokens` | float | Query sequence length; meaningful for attention hooks when `has_qkv` is `1`. |
+| `context_tokens` | float | Key/context sequence length; meaningful for attention hooks when `has_qkv` is `1`. |
+| `value_tokens` | float | Value sequence length; meaningful for attention hooks when `has_qkv` is `1`. |
+| `activation_rank` | float | Rank of `activations_shape` (`0` when the shape is unavailable). |
 | `activation_t` | float | Temporal dimension for video-like activations (`-1` if unavailable). |
 | `img`, `img_input`, `txt`, `pe`, `vec`, `x` | tensor | Lumina noise-refiner values, available only for `hook_kind=="noise_refiner"`. |
 
 #### Practical notes
 
-- On SD1.x, repeated hits on the same `layer_id` are normal in attention because one UNet block can contain multiple transformer sub-blocks.
-- Use `transformer_index` to target exactly one sub-block.
-- For timestep-begin hooking use `layer_x=0` and filter by `block_name=="time_emb"` (or `layer_key=="unet.time_emb.0"`).
-- For model-edge hooks filter by `hook_kind=="model_begin"` or `hook_kind=="model_end"`.
-- For attention-input edits use `hook_target=="attn_input"`; `inp` refers to each projected Q, K, and V tensor in turn.
-- Use `attn_q`, `attn_k`, or `attn_v` to edit only one projected attention tensor.
+- On SD1.x, a UNet block can contain multiple transformer sub-blocks, so the same `layer_id` may be hit repeatedly. `transformer_index` distinguishes those sub-blocks.
+- For timestep-embedding edits, select `unet_block`, set `layer_x=0`, and filter with `block_name=="time_emb"` (or `layer_key=="unet.unet_block.time_emb.0"`).
+- For model-edge hooks, filter by `hook_kind=="model_begin"` or `hook_kind=="model_end"`.
+- `attn_input` runs the expression separately for Q, K, and V, so it may run three times per attention call. Use `attn_q`, `attn_k`, or `attn_v` to edit only one projection.
 - For model input stream edits use `hook_target=="post_input"`; `stream_name` identifies whether `inp` is the image or text stream.
 - Use `input_block_after_skip` to modify the continuing input-block stream without changing the saved skip tensor.
 - Noise-refiner hooks are architecture-specific and run after each supported refiner block.
-- For model-agnostic expressions, prefer guard variables: `has_qkv`, `is_dit`, `is_unet_block`, `is_attn1`, `is_attn2`.
-- `attn2` is only a hook label, not guaranteed to mean real cross-attention.
-- Use `is_cross_attention` only as an inferred relation from runtime metadata.
-- Use `attention_relation` for semantic relation (`self`/`cross`) and `attn_kind` for hook-path classification.
-
-- Selective guider math:
-  - `hook_target`: `all`, `dit_block`, `unet_block`, `attn1`, `attn2`,
-    `double_block_attn`, `single_block_attn`, `attn_input`, `attn_q`,
-    `attn_k`, `attn_v`, `post_input`, `input_block`,
-    `input_block_after_skip`, `output_block`, `middle_patch`, `middle_block`,
-    `noise_refiner`, `model_begin`, `model_end`
+- For model-agnostic expressions, guard attention-only logic with `has_qkv`; other useful guards include `is_dit`, `is_unet_block`, `is_attn1`, and `is_attn2`.
+- `attn2` is a hook label and does not guarantee cross-attention. `attention_relation` and the self/cross flags are inferred from token lengths and may not reflect model semantics.

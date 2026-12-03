@@ -451,6 +451,10 @@ def test_random_generators():
     broadcast_result = parse_and_visit("rande(123, rates[0], [2, 3])", params)
     assert broadcast_result.shape == (2, 3)
 
+    # A single-element tensor remains a scalar parameter and uses the node input shape.
+    scalar_tensor_result = parse_and_visit("rande(123, single_rate)", {"single_rate": torch.tensor(2.0)})
+    assert scalar_tensor_result.shape == (1, 1, 1, 1)
+
     # 6. randb / bernoulli
     res_b = parse_and_visit("randb(123, 0.5)", vars)
     assert res_b.shape == (1, 1, 1, 1)

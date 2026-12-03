@@ -3780,7 +3780,7 @@ class UnifiedMathVisitor(MathExprVisitor):
 
     def _random_parameter_shape(self, params, shape_arg, shape_is_explicit):
         if not shape_is_explicit:
-            shapes = [torch.as_tensor(param).shape for param in params if self._is_tensor(param) or self._is_list(param)]
+            shapes = [torch.as_tensor(param).shape for param in params if self._is_list(param) or (self._is_tensor(param) and param.numel() > 1)]
             if shapes:
                 return tuple(torch.broadcast_shapes(*shapes))
         return shape_arg

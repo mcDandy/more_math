@@ -35,6 +35,7 @@ class SelectiveGuiderMathNode(io.ComfyNode):
                     types=[io.String, MrmthParseTree],
                 ),
                 io.Int.Input("layer_x", default=0, min=-999, max=999),
+                io.Boolean.Input("all_layers", default=False, display_name="All layers"),
                 io.Combo.Input(
                     "hook_target",
                     options=["all", "dit_block", "unet_block", "input_block", "input_block_after_skip", "output_block", "middle_patch", "middle_block", "post_input", "noise_refiner", "attn_input", "attn_q", "attn_k", "attn_v", "attn1", "attn2", "double_block_attn", "single_block_attn", "model_begin", "model_end"],
@@ -58,6 +59,7 @@ class SelectiveGuiderMathNode(io.ComfyNode):
         remember_stack=False,
         debug_hooks=False,
         stack=None,
+        all_layers=False,
     ):
         return checkLazyNew(Expression, {}, F)
 
@@ -72,6 +74,7 @@ class SelectiveGuiderMathNode(io.ComfyNode):
         remember_stack=False,
         debug_hooks=False,
         stack=None,
+        all_layers=False,
     ):
         if V is None or not hasattr(V, "model_options"):
             raise ValueError("Vstupní guider musí mít model_options.")
@@ -207,6 +210,8 @@ class SelectiveGuiderMathNode(io.ComfyNode):
         def match_index(idx: int, total_blocks: int | None, stage: str, topts: dict, hook_kind: str) -> bool:
             if idx < 0:
                 return False
+            if all_layers:
+                return True
             x = resolve_x(total_blocks, stage, topts)
             return idx == x
 
@@ -217,6 +222,9 @@ class SelectiveGuiderMathNode(io.ComfyNode):
                 "block": "block",
             }[block_type]
             topts = {"block_type": stage}
+            if all_layers:
+                total_blocks = resolve_total_blocks("dit", topts)
+                return list(range(total_blocks)) if total_blocks is not None else []
             target = resolve_x(None, "dit", topts)
             return [target] if target >= 0 else []
 
@@ -415,9 +423,14 @@ class SelectiveGuiderMathNode(io.ComfyNode):
 
             patches_replace = topts.get("patches_replace", {}).copy()
             dit_map = patches_replace.get("dit", {}).copy()
+            registered_any = False
             for block_type in ("double_block", "single_block", "block"):
-                for li in target_indices(block_type):
+                indices = target_indices(block_type)
+                registered_any = registered_any or bool(indices)
+                for li in indices:
                     dit_map[(block_type, li)] = make_dit_wrap(block_type, li)
+            if all_layers and hook_target == "dit_block" and not registered_any:
+                raise ValueError("Cannot register all DiT block hooks because the block count is unavailable.")
             patches_replace["dit"] = dit_map
             topts["patches_replace"] = patches_replace
             patched_dict["transformer_options"] = topts

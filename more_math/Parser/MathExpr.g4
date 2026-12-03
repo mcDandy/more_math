@@ -1681,8 +1681,8 @@ funcNoise:
 		/**
 		  random_exponential(seed, rate, [shape]) - generates exponentially distributed random values
 		  - seed: random seed; the same seed always gives the same values
-		  - rate: events per unit; the mean is 1 / rate
-		  - shape: output shape as a list (default: the shape of the node's input)
+		  - rate: events per unit; the mean is 1 / rate; a tensor or list applies per element
+		  - shape: output shape as a list (defaults to the broadcast shape of rate when tensor/list, otherwise the node input shape)
 		*/
 	| EXPONENTIAL LPAREN expr COMMA expr (COMMA expr)? RPAREN	# ExponentialFunc
 		/**
@@ -1702,71 +1702,71 @@ funcNoise:
 		/**
 		  random_cauchy(seed, median, sigma, [shape]) - generates Cauchy distributed random values.
 		  - seed: random seed; the same seed always gives the same values
-		  - median: centre of the distribution
-		  - sigma: half width at half maximum
-		  - shape: output shape as a list (default: the shape of the node's input)
+		  - median: centre of the distribution; tensors/lists apply per element
+		  - sigma: half width at half maximum; tensors/lists apply per element
+		  - shape: output shape (defaults to the broadcast shape of tensor/list parameters, otherwise the node input shape)
 		*/
 	| CAUCHY LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# CauchyFunc
 		/**
 		  random_log_normal(seed, mean, std, [shape]) - generates log-normally distributed random values.
 		  - seed: random seed; the same seed always gives the same values
-		  - mean: mean of the underlying normal distribution
-		  - std: standard deviation of the underlying normal distribution
-		  - shape: output shape as a list (default: the shape of the node's input)
+		  - mean: mean of the underlying normal distribution; tensors/lists apply per element
+		  - std: standard deviation of the underlying normal distribution; tensors/lists apply per element
+		  - shape: output shape (defaults to the broadcast shape of tensor/list parameters, otherwise the node input shape)
 		*/
 	| LOGNORMAL LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# LogNormalFunc
 		/**
 		  random_gamma(seed, concentration, scale, [shape]) - generates Gamma distributed random values.
 		  - seed: random seed; the same seed always gives the same values
-		  - concentration: shape (concentration) k
-		  - scale: scale theta; the mean is k * theta
-		  - shape: output shape as a list (default: the shape of the node's input)
+		  - concentration: shape (concentration) k; tensors/lists apply per element
+		  - scale: scale theta; the mean is k * theta; tensors/lists apply per element
+		  - shape: output shape (defaults to the broadcast shape of tensor/list parameters, otherwise the node input shape)
 		*/
 	| GAMMADIST LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# GammaDistFunc
 		/**
 		  random_beta(seed, alpha, beta, [shape]) - generates Beta distributed random values
 		  - seed: random seed; the same seed always gives the same values
-		  - alpha: first concentration
-		  - beta: second concentration
-		  - shape: output shape as a list (default: the shape of the node's input)
+		  - alpha: first concentration; tensors/lists apply per element
+		  - beta: second concentration; tensors/lists apply per element
+		  - shape: output shape (defaults to the broadcast shape of tensor/list parameters, otherwise the node input shape)
 		*/
 	| BETADIST LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# BetaDistFunc
 		/**
 		  random_laplace(seed, loc, scale, [shape]) - generates Laplace distributed random values
 		  - seed: random seed; the same seed always gives the same values
-		  - loc: centre of the distribution
-		  - scale: spread (diversity)
-		  - shape: output shape as a list (default: the shape of the node's input)
+		  - loc: centre of the distribution; tensors/lists apply per element
+		  - scale: spread (diversity); tensors/lists apply per element
+		  - shape: output shape (defaults to the broadcast shape of tensor/list parameters, otherwise the node input shape)
 		*/
 	| LAPLACEDIST LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# LaplaceDistFunc
 		/**
 		  random_gumbel(seed, loc, scale, [shape]) - generates Gumbel distributed random values
 		  - seed: random seed; the same seed always gives the same values
-		  - loc: mode of the distribution
-		  - scale: spread
-		  - shape: output shape as a list (default: the shape of the node's input)
+		  - loc: mode of the distribution; tensors/lists apply per element
+		  - scale: spread; tensors/lists apply per element
+		  - shape: output shape (defaults to the broadcast shape of tensor/list parameters, otherwise the node input shape)
 		*/
 	| GUMBELDIST LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# GumbelDistFunc
 		/**
 		  random_weibull(seed, scale, concentration, [shape]) - generates Weibull distributed random values
 		  - seed: random seed; the same seed always gives the same values
-		  - scale: scale lambda
-		  - concentration: shape k
-		  - shape: output shape as a list (default: the shape of the node's input)
+		  - scale: scale lambda; tensors/lists apply per element
+		  - concentration: shape k; tensors/lists apply per element
+		  - shape: output shape (defaults to the broadcast shape of tensor/list parameters, otherwise the node input shape)
 		*/
 	| WEIBULLDIST LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# WeibullDistFunc
 		/**
 		  random_chi2(seed, df, [shape]) - generates Chi-squared distributed random values
 		  - seed: random seed; the same seed always gives the same values
-		  - df: degrees of freedom
-		  - shape: output shape as a list (default: the shape of the node's input)
+		  - df: degrees of freedom; a tensor/list applies per element
+		  - shape: output shape (defaults to df shape when tensor/list, otherwise the node input shape)
 		*/
 	| CHI2DIST LPAREN expr COMMA expr (COMMA expr)? RPAREN	# Chi2DistFunc
 		/**
 		  random_studentt(seed, df, [shape]) - generates Student-t distributed random values
 		  - seed: random seed; the same seed always gives the same values
-		  - df: degrees of freedom
-		  - shape: output shape as a list (default: the shape of the node's input)
+		  - df: degrees of freedom; a tensor/list applies per element
+		  - shape: output shape (defaults to df shape when tensor/list, otherwise the node input shape)
 		*/
 	| STUDENTTDIST LPAREN expr COMMA expr (COMMA expr)? RPAREN	# StudentTDistFunc
 		/**

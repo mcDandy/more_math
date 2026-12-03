@@ -3778,44 +3778,73 @@ class UnifiedMathVisitor(MathExprVisitor):
         generator = torch.Generator(device=self.device).manual_seed(seed)
         return torch.rand(shape_arg, generator=generator, device=self.device)
 
+    def _random_parameter_shape(self, params, shape_arg, shape_is_explicit):
+        if not shape_is_explicit:
+            shapes = [torch.as_tensor(param).shape for param in params if self._is_tensor(param) or self._is_list(param)]
+            if shapes:
+                return tuple(torch.broadcast_shapes(*shapes))
+        return shape_arg
+
+    def _random_parameter_tensor(self, value, shape):
+        value = torch.as_tensor(value, dtype=torch.float32, device=self.device)
+        return torch.broadcast_to(value, shape)
+
     def visitExponentialFunc(self, ctx):
         seed_val = yield ctx.expr(0)
-        shape_arg = self.shape;
-        if len(ctx.expr()) > 2:
+        lambd_val = yield ctx.expr(1)
+        shape_arg = self.shape
+        shape_is_explicit = len(ctx.expr()) > 2
+        if shape_is_explicit:
             shape_arg = (yield ctx.expr(2))
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "exponential")
+        shape_arg = self._random_parameter_shape([lambd_val], shape_arg, shape_is_explicit)
         seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
-        lambd_val = yield ctx.expr(1)
-        lambd = float(lambd_val.item()) if self._is_tensor(lambd_val) else float(lambd_val)
         generator = torch.Generator(device=self.device).manual_seed(seed)
+        if self._is_tensor(lambd_val) or self._is_list(lambd_val):
+            rate = self._random_parameter_tensor(lambd_val, shape_arg)
+            return torch.empty(shape_arg, device=self.device).exponential_(generator=generator) / rate
+        lambd = float(lambd_val.item()) if self._is_tensor(lambd_val) else float(lambd_val)
         return torch.empty(shape_arg, device=self.device).exponential_(lambd, generator=generator)
 
     def visitCauchyFunc(self, ctx):
         seed_val = yield ctx.expr(0)
-        shape_arg = self.shape;
-        if len(ctx.expr()) > 3:
+        median_val = yield ctx.expr(1)
+        sigma_val = yield ctx.expr(2)
+        shape_arg = self.shape
+        shape_is_explicit = len(ctx.expr()) > 3
+        if shape_is_explicit:
             shape_arg = (yield ctx.expr(3))
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "cauchy")
+        shape_arg = self._random_parameter_shape([median_val, sigma_val], shape_arg, shape_is_explicit)
         seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
-        median_val = yield ctx.expr(1)
-        median = float(median_val.item()) if self._is_tensor(median_val) else float(median_val)
-        sigma_val = yield ctx.expr(2)
-        sigma = float(sigma_val.item()) if self._is_tensor(sigma_val) else float(sigma_val)
         generator = torch.Generator(device=self.device).manual_seed(seed)
+        if any(self._is_tensor(value) or self._is_list(value) for value in (median_val, sigma_val)):
+            median = self._random_parameter_tensor(median_val, shape_arg)
+            sigma = self._random_parameter_tensor(sigma_val, shape_arg)
+            noise = torch.empty(shape_arg, device=self.device).cauchy_(generator=generator)
+            return median + sigma * noise
+        median = float(median_val.item()) if self._is_tensor(median_val) else float(median_val)
+        sigma = float(sigma_val.item()) if self._is_tensor(sigma_val) else float(sigma_val)
         return torch.empty(shape_arg, device=self.device).cauchy_(median, sigma, generator=generator)
 
     def visitLogNormalFunc(self, ctx):
         seed_val = yield ctx.expr(0)
-        seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
         mean_val = yield ctx.expr(1)
-        mean = float(mean_val.item()) if self._is_tensor(mean_val) else float(mean_val)
         std_val = yield ctx.expr(2)
-        std = float(std_val.item()) if self._is_tensor(std_val) else float(std_val)
-        shape_arg = self.shape;
-        if len(ctx.expr()) > 3:
+        shape_arg = self.shape
+        shape_is_explicit = len(ctx.expr()) > 3
+        if shape_is_explicit:
             shape_arg = (yield ctx.expr(3))
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "log_normal")
+        shape_arg = self._random_parameter_shape([mean_val, std_val], shape_arg, shape_is_explicit)
+        seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
         generator = torch.Generator(device=self.device).manual_seed(seed)
+        if any(self._is_tensor(value) or self._is_list(value) for value in (mean_val, std_val)):
+            mean = self._random_parameter_tensor(mean_val, shape_arg)
+            std = self._random_parameter_tensor(std_val, shape_arg)
+            return torch.exp(torch.randn(shape_arg, generator=generator, device=self.device) * std + mean)
+        mean = float(mean_val.item()) if self._is_tensor(mean_val) else float(mean_val)
+        std = float(std_val.item()) if self._is_tensor(std_val) else float(std_val)
         return torch.empty(shape_arg, device=self.device).log_normal_(mean, std, generator=generator)
 
     def visitBernoulliFunc(self, ctx):
@@ -3823,8 +3852,9 @@ class UnifiedMathVisitor(MathExprVisitor):
         seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
         p = yield ctx.expr(1)
         generator = torch.Generator(device=self.device).manual_seed(seed)
-        shape_arg = self.shape;
-        if len(ctx.expr()) > 2:
+        shape_arg = self.shape
+        shape_is_explicit = len(ctx.expr()) > 2
+        if shape_is_explicit:
             shape_arg = (yield ctx.expr(2))
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "bernoulli")
         if self._is_tensor(p):
@@ -3836,8 +3866,9 @@ class UnifiedMathVisitor(MathExprVisitor):
         seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
         lam = yield ctx.expr(1)
         generator = torch.Generator(device=self.device).manual_seed(seed)
-        shape_arg = self.shape;
-        if len(ctx.expr()) > 2:
+        shape_arg = self.shape
+        shape_is_explicit = len(ctx.expr()) > 2
+        if shape_is_explicit:
             shape_arg = (yield ctx.expr(2))
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "poisson")
         if self._is_tensor(lam):
@@ -3846,133 +3877,167 @@ class UnifiedMathVisitor(MathExprVisitor):
 
     def visitGammaDistFunc(self, ctx):
         seed_val = yield ctx.expr(0)
-        seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
         shape_val = yield ctx.expr(1)
-        shape_param = float(shape_val.item()) if self._is_tensor(shape_val) else float(shape_val)
         scale_val = yield ctx.expr(2)
-        scale = float(scale_val.item()) if self._is_tensor(scale_val) else float(scale_val)
         shape_arg = self.shape
-        if len(ctx.expr()) > 3:
+        shape_is_explicit = len(ctx.expr()) > 3
+        if shape_is_explicit:
             shape_arg = (yield ctx.expr(3))
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "gamma")
+        shape_arg = self._random_parameter_shape([shape_val, scale_val], shape_arg, shape_is_explicit)
+        seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
+        tensor_params = any(self._is_tensor(value) or self._is_list(value) for value in (shape_val, scale_val))
+        if tensor_params:
+            shape_param = self._random_parameter_tensor(shape_val, shape_arg)
+            scale = self._random_parameter_tensor(scale_val, shape_arg)
+        else:
+            shape_param = float(shape_val.item()) if self._is_tensor(shape_val) else float(shape_val)
+            scale = float(scale_val.item()) if self._is_tensor(scale_val) else float(scale_val)
 
-        # Use torch.distributions.Gamma which internally handles the generator properly via torch.manual_seed
-        # We set the random state temporarily
         old_state = torch.get_rng_state()
         try:
             torch.manual_seed(seed)
             dist = torch.distributions.Gamma(shape_param, 1.0 / scale)
-            result = dist.sample(torch.Size(shape_arg))
+            result = dist.sample() if tensor_params else dist.sample(torch.Size(shape_arg))
             return result.to(device=self.device)
         finally:
             torch.set_rng_state(old_state)
 
     def visitBetaDistFunc(self, ctx):
         seed_val = yield ctx.expr(0)
-        seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
         alpha_val = yield ctx.expr(1)
-        alpha = float(alpha_val.item()) if self._is_tensor(alpha_val) else float(alpha_val)
         beta_val = yield ctx.expr(2)
-        beta = float(beta_val.item()) if self._is_tensor(beta_val) else float(beta_val)
         shape_arg = self.shape
-        if len(ctx.expr()) > 3:
+        shape_is_explicit = len(ctx.expr()) > 3
+        if shape_is_explicit:
             shape_arg = (yield ctx.expr(3))
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "beta")
+        shape_arg = self._random_parameter_shape([alpha_val, beta_val], shape_arg, shape_is_explicit)
+        seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
+        tensor_params = any(self._is_tensor(value) or self._is_list(value) for value in (alpha_val, beta_val))
+        if tensor_params:
+            alpha = self._random_parameter_tensor(alpha_val, shape_arg)
+            beta = self._random_parameter_tensor(beta_val, shape_arg)
+        else:
+            alpha = float(alpha_val.item()) if self._is_tensor(alpha_val) else float(alpha_val)
+            beta = float(beta_val.item()) if self._is_tensor(beta_val) else float(beta_val)
 
         old_state = torch.get_rng_state()
         try:
             torch.manual_seed(seed)
             dist = torch.distributions.Beta(alpha, beta)
-            result = dist.sample(torch.Size(shape_arg))
+            result = dist.sample() if tensor_params else dist.sample(torch.Size(shape_arg))
             return result.to(device=self.device)
         finally:
             torch.set_rng_state(old_state)
 
     def visitLaplaceDistFunc(self, ctx):
         seed_val = yield ctx.expr(0)
-        shape_arg = self.shape;
-        if len(ctx.expr()) > 3:
+        loc_val = yield ctx.expr(1)
+        scale_val = yield ctx.expr(2)
+        shape_arg = self.shape
+        shape_is_explicit = len(ctx.expr()) > 3
+        if shape_is_explicit:
             shape_arg = (yield ctx.expr(3))
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "laplace")
+        shape_arg = self._random_parameter_shape([loc_val, scale_val], shape_arg, shape_is_explicit)
         seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
-        loc_val = yield ctx.expr(1)
-        loc = float(loc_val.item()) if self._is_tensor(loc_val) else float(loc_val)
-        scale_val = yield ctx.expr(2)
-        scale = float(scale_val.item()) if self._is_tensor(scale_val) else float(scale_val)
         generator = torch.Generator(device=self.device).manual_seed(seed)
+        if any(self._is_tensor(value) or self._is_list(value) for value in (loc_val, scale_val)):
+            loc = self._random_parameter_tensor(loc_val, shape_arg)
+            scale = self._random_parameter_tensor(scale_val, shape_arg)
+            sign = torch.empty(shape_arg, device=self.device).uniform_(-1, 1, generator=generator).sign()
+            log_uniform = torch.empty(shape_arg, device=self.device).uniform_(0, 1, generator=generator).clamp(min=1e-10).log()
+            return loc - scale * sign * log_uniform
+        loc = float(loc_val.item()) if self._is_tensor(loc_val) else float(loc_val)
+        scale = float(scale_val.item()) if self._is_tensor(scale_val) else float(scale_val)
         return loc - scale * torch.sign(torch.empty(shape_arg, device=self.device).uniform_(-1, 1, generator=generator)) * torch.log(torch.empty(shape_arg, device=self.device).uniform_(0, 1, generator=generator).clamp(min=1e-10))
 
     def visitGumbelDistFunc(self, ctx):
         seed_val = yield ctx.expr(0)
-        shape_arg = self.shape;
-        if len(ctx.expr()) > 3:
+        loc_val = yield ctx.expr(1)
+        scale_val = yield ctx.expr(2)
+        shape_arg = self.shape
+        shape_is_explicit = len(ctx.expr()) > 3
+        if shape_is_explicit:
             shape_arg = (yield ctx.expr(3))
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "gumbel")
+        shape_arg = self._random_parameter_shape([loc_val, scale_val], shape_arg, shape_is_explicit)
         seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
-        loc_val = yield ctx.expr(1)
-        loc = float(loc_val.item()) if self._is_tensor(loc_val) else float(loc_val)
-        scale_val = yield ctx.expr(2)
-        scale = float(scale_val.item()) if self._is_tensor(scale_val) else float(scale_val)
         generator = torch.Generator(device=self.device).manual_seed(seed)
+        if any(self._is_tensor(value) or self._is_list(value) for value in (loc_val, scale_val)):
+            loc = self._random_parameter_tensor(loc_val, shape_arg)
+            scale = self._random_parameter_tensor(scale_val, shape_arg)
+            uniform = torch.empty(shape_arg, device=self.device).uniform_(0, 1, generator=generator).clamp(min=1e-10)
+            return loc - scale * torch.log(-torch.log(uniform) + 1e-10)
+        loc = float(loc_val.item()) if self._is_tensor(loc_val) else float(loc_val)
+        scale = float(scale_val.item()) if self._is_tensor(scale_val) else float(scale_val)
         return loc - scale * torch.log(-torch.log(torch.empty(shape_arg, device=self.device).uniform_(0, 1, generator=generator).clamp(min=1e-10)) + 1e-10)
 
     def visitWeibullDistFunc(self, ctx):
         seed_val = yield ctx.expr(0)
-        seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
         scale_val = yield ctx.expr(1)
-        scale = float(scale_val.item()) if self._is_tensor(scale_val) else float(scale_val)
         concentration_val = yield ctx.expr(2)
-        concentration = float(concentration_val.item()) if self._is_tensor(concentration_val) else float(concentration_val)
         shape_arg = self.shape
-        if len(ctx.expr()) > 3:
+        shape_is_explicit = len(ctx.expr()) > 3
+        if shape_is_explicit:
             shape_arg = (yield ctx.expr(3))
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "weibull")
-
-        # Implement Weibull using generator-aware uniform: scale * (-log(u))^(1/concentration)
+        shape_arg = self._random_parameter_shape([scale_val, concentration_val], shape_arg, shape_is_explicit)
+        seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
         generator = torch.Generator(device=self.device).manual_seed(seed)
+        if any(self._is_tensor(value) or self._is_list(value) for value in (scale_val, concentration_val)):
+            scale = self._random_parameter_tensor(scale_val, shape_arg)
+            concentration = self._random_parameter_tensor(concentration_val, shape_arg)
+            u = torch.rand(shape_arg, generator=generator, device=self.device)
+            return scale * torch.pow(-torch.log(u + 1e-10), 1.0 / concentration)
+        scale = float(scale_val.item()) if self._is_tensor(scale_val) else float(scale_val)
+        concentration = float(concentration_val.item()) if self._is_tensor(concentration_val) else float(concentration_val)
         u = torch.rand(shape_arg, generator=generator, device=self.device)
         return scale * torch.pow(-torch.log(u + 1e-10), 1.0 / concentration)
 
     def visitChi2DistFunc(self, ctx):
         seed_val = yield ctx.expr(0)
-        seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
         df_val = yield ctx.expr(1)
-        df = float(df_val.item()) if self._is_tensor(df_val) else float(df_val)
         shape_arg = self.shape
-        if len(ctx.expr()) > 2:
+        shape_is_explicit = len(ctx.expr()) > 2
+        if shape_is_explicit:
             shape_arg = (yield ctx.expr(2))
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "chi2")
+        shape_arg = self._random_parameter_shape([df_val], shape_arg, shape_is_explicit)
+        seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
+        tensor_params = self._is_tensor(df_val) or self._is_list(df_val)
+        df = self._random_parameter_tensor(df_val, shape_arg) if tensor_params else float(df_val.item()) if self._is_tensor(df_val) else float(df_val)
 
-        # Chi-squared is Gamma(df/2, 2)
         old_state = torch.get_rng_state()
         try:
             torch.manual_seed(seed)
             dist = torch.distributions.Gamma(df / 2.0, 0.5)
-            result = dist.sample(torch.Size(shape_arg))
+            result = dist.sample() if tensor_params else dist.sample(torch.Size(shape_arg))
             return result.to(device=self.device)
         finally:
             torch.set_rng_state(old_state)
 
     def visitStudentTDistFunc(self, ctx):
         seed_val = yield ctx.expr(0)
-        seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
         df_val = yield ctx.expr(1)
-        df = float(df_val.item()) if self._is_tensor(df_val) else float(df_val)
         shape_arg = self.shape
-        if len(ctx.expr()) > 2:
+        shape_is_explicit = len(ctx.expr()) > 2
+        if shape_is_explicit:
             shape_arg = (yield ctx.expr(2))
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "student_t")
-
-        # Student's t using normal and chi-squared: Z / sqrt(V/df) where Z~N(0,1) and V~Chi2(df)
+        shape_arg = self._random_parameter_shape([df_val], shape_arg, shape_is_explicit)
+        seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
+        tensor_params = self._is_tensor(df_val) or self._is_list(df_val)
+        df = self._random_parameter_tensor(df_val, shape_arg) if tensor_params else float(df_val.item()) if self._is_tensor(df_val) else float(df_val)
         generator = torch.Generator(device=self.device).manual_seed(seed)
         z = torch.randn(shape_arg, generator=generator, device=self.device)
 
-        # Generate chi-squared using the same seed + 1 to maintain determinism but different samples
         old_state = torch.get_rng_state()
         try:
             torch.manual_seed(seed + 1)
             dist = torch.distributions.Gamma(df / 2.0, 0.5)
-            v = dist.sample(torch.Size(shape_arg))
+            v = dist.sample() if tensor_params else dist.sample(torch.Size(shape_arg))
             v = v.to(device=self.device)
         finally:
             torch.set_rng_state(old_state)

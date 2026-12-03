@@ -425,6 +425,32 @@ def test_random_generators():
     res_lognorm = parse_and_visit("random_log_normal(123, 0.0, 1.0)", vars)
     assert torch.equal(res_ln, res_lognorm)
 
+    # Tensor-valued distribution parameters should set output shape and apply per element.
+    params = {
+        "rates": torch.tensor([[1.0, 2.0, 4.0], [2.0, 4.0, 8.0]]),
+        "locs": torch.tensor([[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]]),
+        "scales": torch.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]),
+    }
+    for expression in (
+        "rande(123, rates)",
+        "randc(123, locs, scales)",
+        "randln(123, locs, scales)",
+        "randg(123, rates, scales)",
+        "randbeta(123, rates, scales)",
+        "randl(123, locs, scales)",
+        "randgumbel(123, locs, scales)",
+        "randw(123, scales, rates)",
+        "randchi2(123, rates)",
+        "randt(123, rates)",
+    ):
+        result = parse_and_visit(expression, params)
+        assert result.shape == (2, 3), expression
+        assert torch.isfinite(result).all(), expression
+
+    # An explicit output shape broadcasts tensor parameters using PyTorch semantics.
+    broadcast_result = parse_and_visit("rande(123, rates[0], [2, 3])", params)
+    assert broadcast_result.shape == (2, 3)
+
     # 6. randb / bernoulli
     res_b = parse_and_visit("randb(123, 0.5)", vars)
     assert res_b.shape == (1, 1, 1, 1)

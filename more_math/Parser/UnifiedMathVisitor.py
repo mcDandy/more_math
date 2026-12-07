@@ -409,6 +409,9 @@ class UnifiedMathVisitor(MathExprVisitor):
         if signal is not None:
             raise ValueError("break/continue used outside of a loop")
         return last_result
+
+    def visitFoldedConstant(self, ctx):
+        return ctx._folded_value
     def _is_tensor(self, val):
         return isinstance(val, torch.Tensor) or getattr(val, "is_nested", False)
 

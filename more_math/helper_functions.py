@@ -9,6 +9,7 @@ from antlr4.error.Errors import ParseCancellationException
 import torch
 
 from .Parser.antlr_router import get_antlr_modules
+from .Parser.tree_optimization import optimize_tree
 MathExprLexer, MathExprParser, _ = get_antlr_modules()
 
 import re
@@ -71,7 +72,7 @@ def as_tensor(value, shape):
 # check_lazy_status and execute both parse the same expression; trees are only read, so they can be shared.
 @functools.lru_cache(maxsize=64)
 def parse_expr(expr: str):
-    """Parse a math expression and return the parse tree. The tree is shared, use parse_expr.__wrapped__ for one you modify."""
+    """Parse and optimize an expression; cached trees and their optimization plans are shared."""
     input_stream = InputStream(expr)
     lexer = MathExprLexer(input_stream)
     lexer.removeErrorListeners()
@@ -84,14 +85,14 @@ def parse_expr(expr: str):
     parser.removeErrorListeners()
     parser._errHandler = BailErrorStrategy()
     try:
-        return parser.start()
+        return optimize_tree(parser.start())
     except ParseCancellationException:
         stream.seek(0)
         parser.reset()
         parser._interp.predictionMode = PredictionMode.LL
         parser._errHandler = DefaultErrorStrategy()
         parser.addErrorListener(ThrowingErrorListener())
-        return parser.start()
+        return optimize_tree(parser.start())
 
 
 def getIndexTensorAlongDim(tensor, dim):

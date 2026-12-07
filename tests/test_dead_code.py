@@ -5,13 +5,14 @@ import torch
 
 from more_math.Parser.UnifiedMathVisitor import UnifiedMathVisitor
 from more_math.Parser.dead_code import remove_dead_code
+from more_math.Parser.tree_optimization import optimize_tree
 from more_math.helper_functions import parse_expr, checkLazyNew
 
 
 def run(script, variables=None, optimize=True, stack=None):
     tree = parse_expr.__wrapped__(script)
     if optimize:
-        remove_dead_code(tree)
+        optimize_tree(remove_dead_code(tree))
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         result = UnifiedMathVisitor(dict(variables or {}), (1,), state_storage=stack if stack is not None else {}).visit(tree)
@@ -111,3 +112,54 @@ def test_last_statement_of_a_block_stays():
 def test_unused_inputs_are_no_longer_requested():
     tree = remove_dead_code(parse_expr.__wrapped__("u = V1 * 2; V0"))
     assert checkLazyNew(tree, {"V0": None, "V1": None}, {}) == {"V0"}
+
+
+def test_constant_expressions_are_folded_into_the_cached_parse_tree():
+    tree = parse_expr("2 * (3 + 4)")
+    assert parse_expr("2 * (3 + 4)") is tree
+    assert type(tree.expr()).__name__ == "FoldedExprContext"
+    assert not tree.expr().children
+    visitor = UnifiedMathVisitor({})
+
+    assert visitor.visit(tree) == 14
+
+
+def test_constant_if_conditions_select_a_branch_from_the_parse_tree():
+    tree = optimize_tree(parse_expr.__wrapped__("if (1 < 2) { print(1); } else { print(2); } 9"))
+    visitor = UnifiedMathVisitor({})
+    pending = [tree]
+    contexts = []
+    while pending:
+        node = pending.pop()
+        if hasattr(node, "children") and node.children:
+            contexts.append(type(node).__name__)
+            pending.extend(node.children)
+
+    assert "IfStatementContext" not in contexts
+    assert "IfStmtContext" not in contexts
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert visitor.visit(tree) == 9
+
+    assert "1" in out.getvalue()
+    assert "2" not in out.getvalue()
+
+
+def test_constant_optimizer_leaves_variable_conditions_for_runtime():
+    tree = optimize_tree(parse_expr.__wrapped__("if (V0 > 0) 1; else 2; 9"))
+    visitor = UnifiedMathVisitor({"V0": 1})
+
+    assert visitor.visit(tree) == 9
+    assert "IfStatementContext" in {
+        type(node).__name__
+        for node in tree.children
+        if hasattr(node, "children")
+    }
+
+
+def test_constant_ternary_condition_selects_only_its_live_expression():
+    tree = parse_expr("1 ? V0 : 1 / 0")
+    visitor = UnifiedMathVisitor({"V0": 11})
+
+    assert visitor.visit(tree) == 11
+    assert type(tree.expr()).__name__ != "TernaryExpContext"

@@ -2,6 +2,7 @@ from comfy_api.latest import io
 from .helper_functions import parse_expr
 from .ParseTree import MrmthParseTree
 from .Parser.dead_code import remove_dead_code
+from .Parser.tree_optimization import optimize_tree
 
 class ScriptTextInput(io.ComfyNode):
 
@@ -29,4 +30,5 @@ class ScriptTextInput(io.ComfyNode):
 
     @classmethod
     def execute(cls, script):
-        return (remove_dead_code(parse_expr.__wrapped__(script)),)
+        tree = parse_expr.__wrapped__(script)
+        return (optimize_tree(remove_dead_code(tree)),)

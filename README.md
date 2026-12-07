@@ -23,7 +23,7 @@ You can also get the node from comfy manager under the name of More math.
 - Functions and variables in math expressions.
 - Conversion between `INT` and `FLOAT`, `INT` and `BOOLEAN`, and `AUDIO` and `IMAGE`.
   - Audio/spectrogram conversion encodes the STFT real part, log magnitude, and imaginary part into RGB; audio channels are stacked vertically. The inverse uses the real and imaginary channels and ignores log magnitude.
-- Node support for `FLOAT`, `STRING`, `CONDITIONING`, `LATENT`, `IMAGE`, `MASK`, `NOISE`, `AUDIO`, `VIDEO`, `MODEL`, `CLIP`, `VAE`, `SIGMAS`, and `GUIDER`.
+- Node support for `FLOAT`, `STRING`, `CONDITIONING`, `LATENT`, `IMAGE`, `MASK`, `NOISE`, `AUDIO`, `VIDEO`, `MODEL`, `CLIP`, `VAE`, `LORA`, `SIGMAS`, and `GUIDER`.
 - Vector math with list literals `[v1, v2, ...]` and mixed operations between lists, scalars, and tensors.
 - Custom functions `funcname(variable, variable, ...)->expression;`
   - can be used later in expressions and in other custom functions,
@@ -134,7 +134,7 @@ You can also get the node from comfy manager under the name of More math.
 - `clamp(x, min, max)`: clamp to interval.
 - `step(x, edge)`: returns `1` when `x >= edge`, otherwise `0`.
 - `dist(x1, y1, x2, y2)` / `distance`: Euclidean distance between 2D points.
-- `hypot(x, y)`: element-wise Euclidean distance from the origin, computed robustly as `sqrt(x*x + y*y)`.
+- `hypot(x, y)`: element-wise Euclidean distance from the origin.
 
 #### 1.2 Trigonometric
 - `sin(x)`: sine in radians.
@@ -482,14 +482,14 @@ ___
 ## Variables
 
  - **Common variables (except FLOAT)**:
--  - `D{N}` - position in n-th dimension of tensor, for example `D0`, `D1`, `D2`
--  - `S{N}` - size of n-th dimension of tensor, for example `S0`, `S1`, `S2`
--  - `V{N}` - value input, for example `V0`, `V1`, `V2`
--  - `V` - list of value inputs
--  - `F{N}` - float input, for example `F0`, `F1`, `F2`
--  - `F` - list of float inputs
--  - `Fcnt` or `F_count`: number of float inputs
--  - `Vcnt` or `V_count`: number of value inputs
+   - `D{N}` - position in n-th dimension of tensor, for example `D0`, `D1`, `D2`
+   - `S{N}` - size of n-th dimension of tensor, for example `S0`, `S1`, `S2`
+   - `V{N}` - value input, for example `V0`, `V1`, `V2`
+   - `V` - list of value inputs
+   - `F{N}` - float input, for example `F0`, `F1`, `F2`
+   - `F` - list of float inputs
+   - `Fcnt` or `F_count`: number of float inputs
+   - `Vcnt` or `V_count`: number of value inputs
    - `depth`: Current recursion depth (0 at top level)
  - **common inputs** (legacy):
    - `a`, `b`, `c`, `d`

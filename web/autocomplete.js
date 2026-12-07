@@ -393,17 +393,91 @@ function formatArgHint(meta) {
     return `(${meta.minArgs}–${meta.maxArgs} args)`;
 }
 
-// Names defined or used in the script itself; `name(` counts as a function.
-function collectUserSymbols(text, skipStart) {
+// User-defined symbols are visible only after their declaration and inside
+// the block where they are defined.
+function collectUserSymbols(text, cursor) {
     const tokens = tokenize(text);
+    const nextSemicolon = Array(tokens.length).fill(-1);
+    let semicolon = -1;
+    for (let i = tokens.length - 1; i >= 0; i--) {
+        if (tokens[i].value === ";") semicolon = i;
+        nextSemicolon[i] = semicolon;
+    }
+
+    const nextSignificant = (index) => {
+        while (tokens[index] && (isBlank(tokens[index]) || tokens[index].type === "comment")) index++;
+        return index;
+    };
+    const previousSignificant = (index) => {
+        while (index >= 0 && (isBlank(tokens[index]) || tokens[index].type === "comment")) index--;
+        return index;
+    };
+    const isBlockOpen = (index) => {
+        const previous = tokens[previousSignificant(index - 1)];
+        if (["->", ")", "else", ";"].includes(previous?.value)) return true;
+        const next = nextSignificant(index + 1);
+        if (tokens[next]?.value === "}") return true;
+        if (tokens[next]?.type !== "variable") return false;
+        const afterName = nextSignificant(next + 1);
+        if (tokens[afterName]?.value === "=") return true;
+        if (tokens[afterName]?.value === "(" && tokens[afterName].match !== -1) {
+            return tokens[nextSignificant(tokens[afterName].match + 1)]?.value === "->";
+        }
+        return false;
+    };
+    const scopes = [new Map()];
+    for (let i = 0; i < tokens.length && tokens[i].start < cursor; i++) {
+        const token = tokens[i];
+        if (token.value === "{" && isBlockOpen(i)) {
+            scopes.push(new Map());
+            continue;
+        }
+        if (token.value === "}" && tokens[token.match]?.value === "{" && isBlockOpen(token.match)) {
+            if (scopes.length > 1) scopes.pop();
+            continue;
+        }
+
+        if (token.value === "[") {
+            const names = [];
+            let end = nextSignificant(i + 1);
+            while (tokens[end] && tokens[end].value !== "]") {
+                if (tokens[end].type !== "variable" && tokens[end].value !== ",") break;
+                if (tokens[end].type === "variable") names.push(tokens[end].value);
+                end = nextSignificant(end + 1);
+            }
+            const assignment = nextSignificant(end + 1);
+            if (tokens[end]?.value === "]" && tokens[assignment]?.value === "=") {
+                semicolon = nextSemicolon[assignment + 1];
+                if (semicolon !== -1 && tokens[semicolon].start < cursor) {
+                    for (const name of names) scopes[scopes.length - 1].set(name, "variable");
+                }
+            }
+        }
+
+        if (token.type === "variable") {
+            const next = nextSignificant(i + 1);
+            if (tokens[next]?.value === "=") {
+                semicolon = nextSemicolon[next + 1];
+                if (semicolon !== -1 && tokens[semicolon].start < cursor) {
+                    scopes[scopes.length - 1].set(token.value, "variable");
+                }
+            }
+
+            if (tokens[next]?.value === "(" && tokens[next].match !== -1) {
+                const close = tokens[next].match;
+                const arrow = nextSignificant(close + 1);
+                if (tokens[arrow]?.value === "->" && tokens[arrow].start < cursor) {
+                    scopes[scopes.length - 1].set(token.value, "function");
+                }
+            }
+        }
+    }
+
     const symbols = new Map();
-    tokens.forEach((t, i) => {
-        if (t.type !== "variable" || t.start === skipStart) return;
-        let j = i + 1;
-        while (tokens[j] && isBlank(tokens[j])) j++;
-        if (tokens[j]?.value === "(") symbols.set(t.value, "function");
-        else if (!symbols.has(t.value)) symbols.set(t.value, "variable");
-    });
+    for (const scope of scopes) {
+        for (const [name, kind] of scope) symbols.set(name, kind);
+    }
+
     return symbols;
 }
 
@@ -829,7 +903,7 @@ export function attachAutocomplete(textarea, getSetting = () => undefined) {
             return;
         }
 
-        const suggestions = buildSuggestions(info.word, collectUserSymbols(text, info.start));
+        const suggestions = buildSuggestions(info.word, collectUserSymbols(text, cursor));
         // Nothing to offer once the word is already complete.
         if (!suggestions.length || (!force && suggestions.length === 1 && suggestions[0].name === info.word)) {
             close();

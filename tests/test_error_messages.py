@@ -10,6 +10,8 @@ if _project_root not in sys.path:
 
 from more_math.Parser.UnifiedMathVisitor import UnifiedMathVisitor
 from more_math.Parser.antlr_router import get_antlr_modules
+from more_math.helper_functions import parse_expr
+from more_math.ScriptTextWindow import ScriptTextInput
 from antlr4 import InputStream, CommonTokenStream
 
 MathExprLexer, MathExprParser, _ = get_antlr_modules()
@@ -36,6 +38,28 @@ def test_unknown_function_error():
         parse_and_visit("unknown_func(1)", {})
     msg = str(exc_info.value)
     assert "1:0: Unknown function or variable: unknown_func" in msg
+
+@pytest.mark.parametrize("expression", ["valu + 1", "valu += 1; 0", "valu++; 0", "valu[0] = 1; 0"])
+def test_unknown_variable_suggests_close_match(expression):
+    with pytest.raises(ValueError, match="Did you mean 'value'\\?"):
+        parse_and_visit(expression, {"value": 2})
+
+def test_unknown_function_suggests_close_match():
+    with pytest.raises(ValueError, match="Unknown function or variable: transfrom.*Did you mean 'transform'"):
+        parse_and_visit("transfrom(1)", {"transform": 1})
+
+@pytest.mark.parametrize("expression", ["x = ; 1", "x = 1 y = 2", "x @ 1"])
+def test_parse_expr_rejects_malformed_input(expression):
+    with pytest.raises(ValueError, match="Syntax error in expression at line"):
+        parse_expr(expression)
+
+def test_script_text_input_validation_rejects_malformed_syntax():
+    error = ScriptTextInput.validate_inputs("x = ; 1")
+    assert isinstance(error, str)
+    assert "Syntax error in expression at line" in error
+
+def test_script_text_input_validation_accepts_valid_syntax():
+    assert ScriptTextInput.validate_inputs("x = 1; x + 2") is True
 
 def test_get_value_invalid_arg_error():
     try:

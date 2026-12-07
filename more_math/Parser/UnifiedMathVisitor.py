@@ -1,4 +1,5 @@
 ﻿import bisect
+import difflib
 import functools
 import json
 import time
@@ -831,7 +832,17 @@ class UnifiedMathVisitor(MathExprVisitor):
         if var_name in self.variables:
             res = self.variables[var_name]
             return res
-        raise ValueError(f"{ctx.start.line}:{ctx.start.column}: Variable '{var_name}' not found")
+        raise ValueError(self._unknown_name_error(
+            ctx, f"Variable '{var_name}' not found", var_name, self.variables
+        ))
+
+    def _unknown_name_error(self, ctx, message, name, candidates):
+        suggestions = difflib.get_close_matches(
+            name, (candidate for candidate in candidates if candidate != name), n=1, cutoff=0.75
+        )
+        if suggestions:
+            message += f". Did you mean '{suggestions[0]}'?"
+        return f"{ctx.start.line}:{ctx.start.column}: {message}"
 
     def visitListExp(self, ctx):
         res = []
@@ -3368,7 +3379,10 @@ class UnifiedMathVisitor(MathExprVisitor):
 
             if assign_op != "=":
                 if var_name not in self.variables:
-                    raise ValueError(f"{ctx.start.line}:{ctx.start.column}: Variable '{var_name}' not defined for compound assignment.")
+                    raise ValueError(self._unknown_name_error(
+                        ctx, f"Variable '{var_name}' not defined for compound assignment",
+                        var_name, self.variables
+                    ))
                 existing_val = self.variables[var_name]
                 if assign_op == "+=":
                     val = self._bin_op(existing_val, val, torch.add, lambda a, b: a + b, ctx)
@@ -3395,7 +3409,10 @@ class UnifiedMathVisitor(MathExprVisitor):
             indices.append((yield expr_list[i]))
 
         if var_name not in self.variables:
-            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: Variable '{var_name}' not found for indexed assignment.")
+            raise ValueError(self._unknown_name_error(
+                ctx, f"Variable '{var_name}' not found for indexed assignment",
+                var_name, self.variables
+            ))
 
         target = self.variables[var_name]
 
@@ -3521,7 +3538,10 @@ class UnifiedMathVisitor(MathExprVisitor):
 
         name = ctx.VARIABLE().getText()
         if assign_op != "=" and name not in self.variables:
-            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: Variable '{name}' not defined for compound assignment.")
+            raise ValueError(self._unknown_name_error(
+                ctx, f"Variable '{name}' not defined for compound assignment",
+                name, self.variables
+            ))
         if assign_op == "+=":
             value = self._bin_op(self.variables[name], value, torch.add, lambda a, b: a + b, ctx)
         elif assign_op == "-=":
@@ -3537,7 +3557,9 @@ class UnifiedMathVisitor(MathExprVisitor):
 
     def _increment(self, name, delta, ctx):
         if name not in self.variables:
-            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: Variable '{name}' not found")
+            raise ValueError(self._unknown_name_error(
+                ctx, f"Variable '{name}' not found", name, self.variables
+            ))
         old = self.variables[name]
         new = self._bin_op(old, float(delta), torch.add, lambda a, b: a + b, ctx)
         self.variables[name] = new
@@ -3644,7 +3666,10 @@ class UnifiedMathVisitor(MathExprVisitor):
                 self.variables = self._scope_stack.pop()
                 self.depth -= 1
 
-        raise ValueError(f"{ctx.start.line}:{ctx.start.column}: Unknown function or variable: {func_name}")
+        candidates = set(self.variables) | set(self.functions)
+        raise ValueError(self._unknown_name_error(
+            ctx, f"Unknown function or variable: {func_name}", func_name, candidates
+        ))
 
     def visitTextImageFunc(self, ctx):
         """text_image(text, font, size, [max_width], [weight], [angle], [spacing], [italic], [underline])

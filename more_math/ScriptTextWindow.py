@@ -19,6 +19,13 @@ class ScriptTextInput(io.ComfyNode):
             ],
         )
 
+    @classmethod
+    def validate_inputs(cls, script, **kwargs):
+        try:
+            parse_expr(script)
+        except ValueError as error:
+            return str(error)
+        return True
 
     @classmethod
     def execute(cls, script):

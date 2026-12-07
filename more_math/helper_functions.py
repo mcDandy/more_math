@@ -74,6 +74,8 @@ def parse_expr(expr: str):
     """Parse a math expression and return the parse tree. The tree is shared, use parse_expr.__wrapped__ for one you modify."""
     input_stream = InputStream(expr)
     lexer = MathExprLexer(input_stream)
+    lexer.removeErrorListeners()
+    lexer.addErrorListener(ThrowingErrorListener())
     stream = CommonTokenStream(lexer)
     parser = MathExprParser(stream)
     # SLL prediction is orders of magnitude faster and gives the same tree for valid input;

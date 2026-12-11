@@ -269,6 +269,7 @@ class SelectiveGuiderMathNode(io.ComfyNode):
                 "q": inp,
                 "k": inp,
                 "v": inp,
+                "attention_mask": None,
                 "heads": 0.0,
                 "dim_head": 0.0,
                 "query_tokens": -1.0,
@@ -438,7 +439,9 @@ class SelectiveGuiderMathNode(io.ComfyNode):
         def register_attn(patched_dict, forced_side=None):
             topts = patched_dict["transformer_options"].copy()
 
-            def attn_override(original_attn, q, k, v, heads, **kwargs):
+            def attn_override(original_attn, q, k, v, heads, mask=None, **kwargs):
+                if mask is not None:
+                    kwargs["mask"] = mask
                 transformer_options = kwargs.get("transformer_options", {})
                 attn_kind = resolve_attn_kind(transformer_options, q=q, k=k, v=v)
 
@@ -495,6 +498,7 @@ class SelectiveGuiderMathNode(io.ComfyNode):
                     "q": q,
                     "k": k,
                     "v": v,
+                    "attention_mask": kwargs.get("mask"),
                     "heads": float(heads),
                     "dim_head": float(q.shape[-1] // heads) if heads > 0 else 0.0,  # <- oprava
                     "layer_key": f"{stage}.{layer_id}.{attn_kind}.{t_index}",

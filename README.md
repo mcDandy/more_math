@@ -560,7 +560,7 @@ Connect this node after a Guider and send its output Guider to the sampler. The 
   - Post-input image/text streams (`post_input`), Lumina noise-refiner layers (`noise_refiner`), and diffusion-model edges (`model_begin`, `model_end`).
 - `all` registers every applicable hook. At attention calls it applies the expression to Q, K, and V before attention and to the attention output afterward. `attn_input` and `attn_q`/`attn_k`/`attn_v` modify projections only; `attn1`, `attn2`, `double_block_attn`, and `single_block_attn` modify attention outputs only.
 - Hook availability depends on the model architecture and the patch points it exposes. For example, `noise_refiner` applies only to models with that patch point.
-- `inp` is the tensor currently being transformed. For attention-input hooks it is the selected projected Q/K/V tensor; `q`, `k`, and `v` expose the projected attention tensors. For attention-output hooks, `inp` is the attention result.
+- `inp` is the tensor currently being transformed. For attention-input hooks it is the selected projected Q/K/V tensor; `q`, `k`, and `v` expose the projected attention tensors. For attention-output hooks, `inp` is the attention result. `attention_mask` exposes the optional mask passed to the attention call.
 - `post_input` applies the expression independently to each available `img` and `txt` stream after model input projections; models may provide only one of them.
 - `input_block` runs before an input block's output is saved for the skip connection. `input_block_after_skip` runs after that save and changes the continuing hidden state, not the saved skip tensor. `output_block` runs before the output block's hidden state is merged with its skip tensor. `middle_patch` runs at supported transformer middle patches; `middle_block` runs after the complete UNet middle module.
 
@@ -606,6 +606,7 @@ The following variables are available in `Expression`.
 | `q` | tensor | Query tensor in attention hooks; fallback placeholder otherwise. |
 | `k` | tensor | Key tensor in attention hooks; fallback placeholder otherwise. |
 | `v` | tensor | Value tensor in attention hooks; fallback placeholder otherwise. |
+| `attention_mask` | tensor or `none` | Optional attention mask supplied to the attention call; its meaning and layout depend on the model. |
 | `heads` | float | Number of attention heads (attention hooks only, else `0`). |
 | `dim_head` | float | Per-head channel size (`q.shape[-1] / heads`) when available. |
 | `activations_shape` | list | Raw shape from transformer context. Empty list if unavailable. |

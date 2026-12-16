@@ -2798,6 +2798,33 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#GridPointsFunc.
+    def enterGridPointsFunc(self, ctx:MathExprParser.GridPointsFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#GridPointsFunc.
+    def exitGridPointsFunc(self, ctx:MathExprParser.GridPointsFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#TransformPointsFunc.
+    def enterTransformPointsFunc(self, ctx:MathExprParser.TransformPointsFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#TransformPointsFunc.
+    def exitTransformPointsFunc(self, ctx:MathExprParser.TransformPointsFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#RasterizePointsFunc.
+    def enterRasterizePointsFunc(self, ctx:MathExprParser.RasterizePointsFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#RasterizePointsFunc.
+    def exitRasterizePointsFunc(self, ctx:MathExprParser.RasterizePointsFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#GatherFunc.
     def enterGatherFunc(self, ctx:MathExprParser.GatherFuncContext):
         pass

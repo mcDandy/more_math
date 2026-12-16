@@ -297,6 +297,22 @@ def test_halton_rejects_negative_count():
         _visit("halton(-1)", {})
 
 
+def test_grid_points_returns_row_major_coordinates():
+    result = _visit("grid_points([2, 3])", {})
+    expected = torch.tensor([[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]], dtype=torch.float32)
+    assert torch.equal(result, expected)
+
+
+def test_transform_points_uses_homogeneous_matrix_convention():
+    result = _visit("transform_points([[1, 0]], [[0, -1, 2], [1, 0, 3], [0, 0, 1]])", {})
+    assert torch.equal(result, torch.tensor([[2.0, 4.0]]))
+
+
+def test_rasterize_points_sums_collisions_and_ignores_outside_points():
+    result = _visit("rasterize_points([[0.2, 0.2], [0.4, 0.4], [1, 1], [2, 0]], [2, 2], [2, 3, 5, 7])", {})
+    assert torch.equal(result, torch.tensor([[5.0, 0.0], [0.0, 5.0]]))
+
+
 @pytest.mark.parametrize(
     "expression",
     (

@@ -1559,6 +1559,21 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#GridPointsFunc.
+    def visitGridPointsFunc(self, ctx:MathExprParser.GridPointsFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#TransformPointsFunc.
+    def visitTransformPointsFunc(self, ctx:MathExprParser.TransformPointsFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#RasterizePointsFunc.
+    def visitRasterizePointsFunc(self, ctx:MathExprParser.RasterizePointsFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#GatherFunc.
     def visitGatherFunc(self, ctx:MathExprParser.GatherFuncContext):
         return self.visitChildren(ctx)

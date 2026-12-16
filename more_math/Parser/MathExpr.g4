@@ -1476,6 +1476,24 @@ func3:
 		  */
 	| HALTON LPAREN expr (COMMA expr)? RPAREN # HaltonFunc
 		/**
+		  grid_points(shape) - returns all grid coordinates as a float tensor shaped [product(shape), rank(shape)] in row-major order.
+		  - shape: grid dimension sizes
+		  */
+	| GRID_POINTS LPAREN expr RPAREN # GridPointsFunc
+		/**
+		  transform_points(points, matrix) - applies an affine homogeneous transform and returns points with the same [point_count, point_dimension] shape.
+		  - points: coordinate tensor shaped [point_count, point_dimension]
+		  - matrix: square homogeneous matrix shaped [point_dimension + 1, point_dimension + 1]; points are treated as column vectors, so translation is in the last column
+		  */
+	| TRANSFORM_POINTS LPAREN expr COMMA expr RPAREN # TransformPointsFunc
+		/**
+		  rasterize_points(points, shape, [values]) - rounds in-bounds grid-index coordinates to nearest cells and sums values into a float field shaped like shape; outside points are ignored.
+		  - points: coordinate tensor shaped [point_count, rank(shape)] in grid-index units
+		  - shape: output grid dimension sizes
+		  - values: optional scalar or one value per point; defaults to 1 per point
+		  */
+	| RASTERIZE_POINTS LPAREN expr COMMA expr (COMMA expr)? RPAREN # RasterizePointsFunc
+		/**
 		   gather(x, dim, indices) - gathers elements of x along dim at the given indices. The result has the shape of indices.
 		   - x: source tensor
 		   - dim: dimension to gather along
@@ -2193,6 +2211,9 @@ STRING: '"' (~["\\\r\n] | '\\' .)* '"'
 GRADIENT: 'gradient';
 CURVE: 'curve';
 HALTON: 'halton';
+GRID_POINTS: 'grid_points';
+TRANSFORM_POINTS: 'transform_points';
+RASTERIZE_POINTS: 'rasterize_points';
 VARIABLE: ~[0-9 \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]
 		  ~[ \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]*;
 

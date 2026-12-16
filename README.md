@@ -469,6 +469,9 @@ ___
 - `curve(count, start, end, [curve_lambda], [rotation])` - uses the same normalized and rotated coordinate space as `gradient`, then returns sampled points as a float tensor shaped `[point_count, point_dimension]`.
   - `start` and `end` are spatial coordinate lists with one value per sample-space dimension. `curve_lambda` receives each normalized, rotated position as a coordinate list or one-dimensional tensor and returns a new point; when omitted, each position passes through unchanged. Rotation follows the same plane order as `gradient`.
 - `halton(count, [shape])` - returns deterministic low-discrepancy points in `[0, 1)` as a float tensor shaped `[count, point_dimension]`. Each coordinate dimension uses the next prime base; `shape` is an optional shape list whose rank determines `point_dimension`, defaulting to the rank of the node's input shape.
+- `grid_points(shape)` - returns every row-major grid coordinate as a float tensor shaped `[product(shape), rank(shape)]`.
+- `transform_points(points, matrix)` - applies an affine homogeneous matrix to points shaped `[point_count, point_dimension]`. Uses column-vector matrix convention; translation is in the matrix's last column. A 2D matrix has rows `[v1, v2, tx]`, `[v3, v4, ty]`, `[0, 0, 1]`.
+- `rasterize_points(points, shape, [values])` - rounds grid-index coordinates to nearest cells and sums values into a float field shaped like `shape`. Values default to one per point; out-of-bounds points are ignored.
 - `coordinates(shape, dim, [dtype])` / `coords` - axis-aligned gradient yielding the index coordinate along `dim`. The optional dtype template supplies the output dtype; defaults to float32.
 
 

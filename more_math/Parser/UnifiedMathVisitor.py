@@ -6686,6 +6686,77 @@ class UnifiedMathVisitor(MathExprVisitor):
             result[:, dimension] = values
         return result
 
+    def visitGridPointsFunc(self, ctx):
+        shape = self._normalize_shape_arg((yield ctx.expr()), ctx, "grid_points shape")
+        dimensions = len(shape)
+        if dimensions == 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: grid_points shape must have at least one dimension")
+        if any(size < 0 for size in shape):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: grid_points dimensions must be nonnegative")
+
+        point_count = math.prod(shape)
+        points = torch.empty((point_count, dimensions), dtype=torch.float32, device=self.device)
+        if point_count == 0:
+            return points
+
+        linear_indices = torch.arange(point_count, dtype=torch.int64, device=self.device)
+        for axis in range(dimensions - 1, -1, -1):
+            points[:, axis] = linear_indices.remainder(shape[axis]).to(torch.float32)
+            linear_indices = torch.div(linear_indices, shape[axis], rounding_mode="floor")
+        return points
+
+    def visitTransformPointsFunc(self, ctx):
+        points = self._promote_to_tensor((yield ctx.expr(0)))
+        matrix = self._promote_to_tensor((yield ctx.expr(1)))
+        if points.ndim != 2 or points.shape[1] == 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: transform_points expects points shaped [point_count, point_dimension]")
+
+        dimensions = points.shape[1]
+        if matrix.ndim != 2 or matrix.shape != (dimensions + 1, dimensions + 1):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: transform_points matrix must have shape [{dimensions + 1}, {dimensions + 1}]")
+
+        output_dtype = torch.promote_types(points.dtype, matrix.dtype)
+        if output_dtype in _FLOAT8_DTYPES:
+            compute_dtype = torch.float16
+            output_dtype = points.dtype if points.dtype in _FLOAT8_DTYPES else torch.float32
+        elif not (points.is_floating_point() or matrix.is_floating_point()):
+            compute_dtype = output_dtype = torch.float32
+        else:
+            compute_dtype = output_dtype
+
+        points = points.to(device=self.device, dtype=compute_dtype)
+        matrix = matrix.to(device=self.device, dtype=compute_dtype)
+        homogeneous = torch.cat((points, torch.ones((points.shape[0], 1), dtype=compute_dtype, device=self.device)), dim=1)
+        return torch.matmul(homogeneous, matrix.transpose(0, 1))[:, :dimensions].to(dtype=output_dtype)
+
+    def visitRasterizePointsFunc(self, ctx):
+        points = self._promote_to_tensor((yield ctx.expr(0))).to(device=self.device, dtype=torch.float32)
+        shape = self._normalize_shape_arg((yield ctx.expr(1)), ctx, "rasterize_points shape")
+        if len(shape) == 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: rasterize_points shape must have at least one dimension")
+        if points.ndim != 2 or points.shape[1] != len(shape):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: rasterize_points points must have shape [point_count, {len(shape)}]")
+
+        point_count = points.shape[0]
+        if len(ctx.expr()) > 2:
+            values = self._promote_to_tensor((yield ctx.expr(2))).reshape(-1)
+            if values.numel() == 1:
+                values = values.expand(point_count)
+            elif values.numel() != point_count:
+                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: rasterize_points values must be scalar or contain one value per point")
+            values = values.to(device=self.device, dtype=torch.float32)
+        else:
+            values = torch.ones(point_count, dtype=torch.float32, device=self.device)
+
+        result = torch.zeros(shape, dtype=torch.float32, device=self.device)
+        in_bounds = torch.ones(point_count, dtype=torch.bool, device=self.device)
+        for axis, size in enumerate(shape):
+            in_bounds &= (points[:, axis] >= 0) & (points[:, axis] <= size - 1)
+
+        indices = torch.floor(points[in_bounds] + 0.5).to(torch.int64)
+        result.index_put_(tuple(indices.unbind(dim=1)), values[in_bounds], accumulate=True)
+        return result
+
     def visitCoordsFunc(self, ctx):
         """coords(shape, dim) - generate a coordinate field along one axis"""
         shape = self._normalize_shape_arg((yield ctx.expr(0)), ctx, "coords shape")

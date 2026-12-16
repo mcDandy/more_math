@@ -464,8 +464,10 @@ ___
   - if the requested weight or italic face is missing, bold and italic are synthesized from the regular face.
 - `gradient(shape, start, end, [generator], [curve], [rotation])` - creates a scalar field by projecting the shape's coordinates onto the spatial line from `start` to `end`. Values extrapolate beyond `0..1`.
   - `start` and `end` are coordinate lists with one value per shape dimension.
-  - `generator` and `curve` are optional one-argument lambdas, applied in curve-then-generator order to the projected field; omitted lambdas pass their input through.
+  - `curve` receives the shape-sized `t` field and returns point coordinates as a list of component fields or a tensor with a trailing coordinate dimension. `generator` receives that result and should return one scalar per output position, with shape `shape`. They run in curve-then-generator order; omitted lambdas pass their input through.
   - `rotation` is an optional list of plane-rotation angles in radians. A list no longer than the roll-plane count rotates only axes after the first; longer lists rotate all coordinate planes in `(0,1), (0,2), ...` order. Missing angles are zero. Sampling coordinates rotate about the start/end midpoint.
+- `curve(count, start, end, [curve_lambda], [rotation])` - projects a count-by-singleton sample space onto the segment from `start` to `end` and returns the sampled points as a float tensor shaped `[point_count, point_dimension]`.
+  - `start` and `end` are spatial coordinate lists with one value per sample-space dimension. `curve_lambda` receives each projected scalar `t` and returns one point as a numeric list or one-dimensional tensor; when omitted, each `t` is returned as a one-dimensional point. Rotation follows the same plane and midpoint rules as `gradient`; `t` extrapolates beyond `0..1`.
 - `coordinates(shape, dim, [dtype])` / `coords` - axis-aligned gradient yielding the index coordinate along `dim`. The optional dtype template supplies the output dtype; defaults to float32.
 
 

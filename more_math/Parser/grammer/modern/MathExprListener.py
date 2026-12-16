@@ -2780,6 +2780,15 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#CurveGeneratorFunc.
+    def enterCurveGeneratorFunc(self, ctx:MathExprParser.CurveGeneratorFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CurveGeneratorFunc.
+    def exitCurveGeneratorFunc(self, ctx:MathExprParser.CurveGeneratorFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#GatherFunc.
     def enterGatherFunc(self, ctx:MathExprParser.GatherFuncContext):
         pass

@@ -262,6 +262,23 @@ def test_gradient_short_rotation_list_selects_roll_planes():
     assert torch.allclose(result, expected)
 
 
+def test_curve_generator_returns_unbounded_point_tensor():
+    result = _visit("curve(3, [0], [2], (t) -> [2.5 + t, -0.5 - t])", {})
+    assert result.shape == (3, 2)
+    assert torch.equal(result, torch.tensor([[2.5, -0.5], [3.0, -1.0], [3.5, -1.5]]))
+
+
+def test_curve_generator_uses_gradient_projection_and_optional_curve():
+    result = _visit("curve(3, [0], [2])", {})
+    assert result.shape == (3, 1)
+    assert torch.equal(result, torch.tensor([[0.0], [0.5], [1.0]]))
+
+
+def test_curve_generator_rotates_sample_space_before_projection():
+    result = _visit("curve(3, [0, 0], [2, 0], (t) -> [t], [1.5707963267948966])", {})
+    assert torch.equal(result, torch.tensor([[0.5], [0.5], [0.5]]))
+
+
 @pytest.mark.parametrize(
     "expression",
     (

@@ -6558,11 +6558,11 @@ class UnifiedMathVisitor(MathExprVisitor):
             result = result + (coordinates - midpoint[dim]) * (coefficient / length_squared)
         return result
 
-    def _invoke_gradient_lambda(self, function, value, ctx, name):
+    def _invoke_math_lambda(self, function, value, ctx, name):
         if not isinstance(function, LambdaFunction):
-            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient {name} must be a lambda")
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} must be a lambda")
         if len(function.params) != 1:
-            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient {name} lambda must take exactly one argument")
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} lambda must take exactly one argument")
 
         self._scope_stack.append(self.variables)
         self.variables = function.env.copy()
@@ -6574,7 +6574,7 @@ class UnifiedMathVisitor(MathExprVisitor):
         except ReturnSignal as signal:
             return signal.value
         except (BreakSignal, ContinueSignal):
-            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: break/continue outside of a loop in gradient {name} lambda")
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: break/continue outside of a loop in {name} lambda")
         finally:
             self.variables = self._scope_stack.pop()
             self.depth -= 1
@@ -6589,10 +6589,59 @@ class UnifiedMathVisitor(MathExprVisitor):
 
         result = self._gradient_field(shape, start, end, rotation, ctx)
         if curve is not None:
-            result = yield from self._invoke_gradient_lambda(curve, result, ctx, "curve")
+            result = yield from self._invoke_math_lambda(curve, result, ctx, "gradient curve")
         if generator is not None:
-            result = yield from self._invoke_gradient_lambda(generator, result, ctx, "generator")
+            result = yield from self._invoke_math_lambda(generator, result, ctx, "gradient generator")
         return result
+
+    def visitCurveGeneratorFunc(self, ctx):
+        count = self._to_int((yield ctx.expr(0)), ctx, "curve sample count", strict=True)
+        if count < 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve sample count must be nonnegative")
+        start = yield ctx.expr(1)
+        end = yield ctx.expr(2)
+        curve = (yield ctx.expr(3)) if len(ctx.expr()) > 3 else None
+        rotation = (yield ctx.expr(4)) if len(ctx.expr()) > 4 else None
+
+        if self._is_tensor(start):
+            if start.ndim != 1:
+                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve start must be a one-dimensional coordinate list")
+            dimensions = start.numel()
+        elif isinstance(start, (list, tuple)):
+            dimensions = len(start)
+        else:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve start must be a coordinate list")
+        if dimensions == 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve start must contain at least one coordinate")
+
+        samples = self._gradient_field([count] + [1] * (dimensions - 1), start, end, rotation, ctx).reshape(-1)
+        points = []
+        point_dimensions = None
+        for t in samples:
+            if curve is None:
+                point = t
+            else:
+                point = yield from self._invoke_math_lambda(curve, t, ctx, "curve")
+            if isinstance(point, torch.Tensor):
+                if point.ndim > 1:
+                    raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve lambda must return a one-dimensional point")
+                point_tensor = point.reshape(1) if point.ndim == 0 else point
+            else:
+                coordinates = list(point) if isinstance(point, (list, tuple)) else [point]
+                components = [self._promote_to_tensor(value) for value in coordinates]
+                if any(component.numel() != 1 for component in components):
+                    raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve lambda point coordinates must be scalar")
+                point_tensor = torch.stack([component.reshape(()) for component in components]) if components else torch.empty((0,), dtype=torch.float32, device=self.device)
+
+            point_tensor = point_tensor.to(device=self.device, dtype=torch.float32)
+            if point_dimensions is not None and point_tensor.numel() != point_dimensions:
+                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve lambda points must have a consistent dimension")
+            point_dimensions = point_tensor.numel()
+            points.append(point_tensor)
+
+        if not points:
+            return torch.empty((0, 0), dtype=torch.float32, device=self.device)
+        return torch.stack(points)
 
     def visitCoordsFunc(self, ctx):
         """coords(shape, dim) - generate a coordinate field along one axis"""

@@ -1452,13 +1452,23 @@ func3:
 		  - shape: output tensor shape
 		  - start: spatial start point, one coordinate per shape dimension
 		  - end: spatial end point, one coordinate per shape dimension
-		  - generator: optional one-argument lambda applied to the curve result
-		  - curve: optional one-argument lambda applied to the projected t field
+		  - generator: optional one-argument lambda receiving the curve result and returning one scalar per output position, shaped like shape
+		  - curve: optional one-argument lambda receiving the shape-sized t field and returning point coordinates as component fields or a tensor with a trailing point dimension
 		  - rotation: optional list of plane-rotation angles in radians; omitted angles are zero
 		  - t extrapolates beyond 0..1 outside the segment; omitted lambdas pass their input through
 		  - rotation is applied to sample coordinates about the segment midpoint before projection
 		  */
 	| GRADIENT LPAREN expr COMMA expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN # GradientFunc
+		/**
+		  curve(count, start, end, [curve_lambda], [rotation]) - projects a count-by-singleton sample space onto the segment from start to end and returns the sampled points as a float tensor shaped [point_count, point_dimension].
+		  - count: number of points to sample along the first sample-space dimension
+		  - start: spatial coordinate list with one value per sample-space dimension
+		  - end: spatial coordinate list with one value per sample-space dimension
+		  - curve_lambda: optional one-argument lambda receiving scalar t and returning one point as a numeric list or one-dimensional tensor; omitted lambda returns t as a one-dimensional point
+		  - rotation: optional list of plane-rotation angles in radians, applied about the start/end midpoint before projection
+		  - t extrapolates beyond 0..1 outside the segment; point coordinates are not restricted to grid indices
+		  */
+	| CURVE LPAREN expr COMMA expr COMMA expr (COMMA expr)? (COMMA expr)? RPAREN # CurveGeneratorFunc
 		/**
 		   gather(x, dim, indices) - gathers elements of x along dim at the given indices. The result has the shape of indices.
 		   - x: source tensor
@@ -2175,6 +2185,7 @@ STRING: '"' (~["\\\r\n] | '\\' .)* '"'
 	   ;
 
 GRADIENT: 'gradient';
+CURVE: 'curve';
 VARIABLE: ~[0-9 \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]
 		  ~[ \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]*;
 

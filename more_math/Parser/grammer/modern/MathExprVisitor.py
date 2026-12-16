@@ -1544,6 +1544,11 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#GradientFunc.
+    def visitGradientFunc(self, ctx:MathExprParser.GradientFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#GatherFunc.
     def visitGatherFunc(self, ctx:MathExprParser.GatherFuncContext):
         return self.visitChildren(ctx)

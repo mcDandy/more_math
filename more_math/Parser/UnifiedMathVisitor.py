@@ -6474,22 +6474,146 @@ class UnifiedMathVisitor(MathExprVisitor):
 
         return res
 
+    def _gradient_field(self, shape, start, end, rotation, ctx):
+        dimensions = len(shape)
+        if dimensions == 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient shape must have at least one dimension")
+
+        def vector_values(value, name):
+            if self._is_tensor(value):
+                if value.ndim != 1:
+                    raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient {name} must be a one-dimensional coordinate list")
+                value = value.tolist()
+            if not isinstance(value, (list, tuple)):
+                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient {name} must be a coordinate list")
+            if len(value) != dimensions:
+                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient {name} must have {dimensions} coordinates, got {len(value)}")
+
+            result = []
+            for coordinate in value:
+                if self._is_tensor(coordinate):
+                    if coordinate.numel() != 1:
+                        raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient {name} coordinates must be scalar")
+                    coordinate = coordinate.item()
+                if not isinstance(coordinate, (int, float)):
+                    raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient {name} coordinates must be numeric")
+                result.append(float(coordinate))
+            return result
+
+        start = vector_values(start, "start")
+        end = vector_values(end, "end")
+        direction = [b - a for a, b in zip(start, end)]
+        length_squared = sum(component * component for component in direction)
+        if length_squared == 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient start and end must be different points")
+
+        if rotation is None:
+            angles = []
+        elif self._is_tensor(rotation):
+            if rotation.ndim > 1:
+                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient rotation must be a list of angles")
+            angles = rotation.reshape(-1).tolist()
+        elif isinstance(rotation, (list, tuple)):
+            angles = list(rotation)
+        else:
+            angles = [rotation]
+
+        normalized_angles = []
+        for angle in angles:
+            if self._is_tensor(angle):
+                if angle.numel() != 1:
+                    raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient rotation angles must be scalar")
+                angle = angle.item()
+            if not isinstance(angle, (int, float)):
+                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient rotation angles must be numeric")
+            normalized_angles.append(float(angle))
+
+        full_planes = [(i, j) for i in range(dimensions) for j in range(i + 1, dimensions)]
+        roll_planes = [(i, j) for i in range(1, dimensions) for j in range(i + 1, dimensions)]
+        if len(normalized_angles) > len(full_planes):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient rotation accepts at most {len(full_planes)} angles")
+        planes = roll_planes if len(normalized_angles) <= len(roll_planes) else full_planes
+
+        rotation_matrix = [[float(i == j) for j in range(dimensions)] for i in range(dimensions)]
+        for (i, j), angle in zip(planes, normalized_angles):
+            cosine = math.cos(angle)
+            sine = math.sin(angle)
+            row_i = rotation_matrix[i][:]
+            row_j = rotation_matrix[j][:]
+            rotation_matrix[i] = [cosine * a - sine * b for a, b in zip(row_i, row_j)]
+            rotation_matrix[j] = [sine * a + cosine * b for a, b in zip(row_i, row_j)]
+
+        rotated_direction = [
+            sum(rotation_matrix[j][i] * direction[j] for j in range(dimensions))
+            for i in range(dimensions)
+        ]
+        midpoint = [(a + b) * 0.5 for a, b in zip(start, end)]
+        result = torch.full(shape, 0.5, dtype=torch.float32, device=self.device)
+        for dim, coefficient in enumerate(rotated_direction):
+            if coefficient == 0:
+                continue
+            view_shape = [1] * dimensions
+            view_shape[dim] = shape[dim]
+            coordinates = torch.arange(shape[dim], dtype=torch.float32, device=self.device).view(view_shape)
+            result = result + (coordinates - midpoint[dim]) * (coefficient / length_squared)
+        return result
+
+    def _invoke_gradient_lambda(self, function, value, ctx, name):
+        if not isinstance(function, LambdaFunction):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient {name} must be a lambda")
+        if len(function.params) != 1:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: gradient {name} lambda must take exactly one argument")
+
+        self._scope_stack.append(self.variables)
+        self.variables = function.env.copy()
+        self.variables[function.params[0]] = value
+        self.depth += 1
+        self.variables["depth"] = float(self.depth)
+        try:
+            return (yield function.body)
+        except ReturnSignal as signal:
+            return signal.value
+        except (BreakSignal, ContinueSignal):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: break/continue outside of a loop in gradient {name} lambda")
+        finally:
+            self.variables = self._scope_stack.pop()
+            self.depth -= 1
+
+    def visitGradientFunc(self, ctx):
+        shape = self._normalize_shape_arg((yield ctx.expr(0)), ctx, "gradient shape")
+        start = yield ctx.expr(1)
+        end = yield ctx.expr(2)
+        generator = (yield ctx.expr(3)) if len(ctx.expr()) > 3 else None
+        curve = (yield ctx.expr(4)) if len(ctx.expr()) > 4 else None
+        rotation = (yield ctx.expr(5)) if len(ctx.expr()) > 5 else None
+
+        result = self._gradient_field(shape, start, end, rotation, ctx)
+        if curve is not None:
+            result = yield from self._invoke_gradient_lambda(curve, result, ctx, "curve")
+        if generator is not None:
+            result = yield from self._invoke_gradient_lambda(generator, result, ctx, "generator")
+        return result
+
     def visitCoordsFunc(self, ctx):
-        """coords(shape) - generate a grid of coordinates"""
-        shape_val = yield ctx.expr(0)
-        shape = self._normalize_shape_arg(shape_val, ctx, "coords shape")
-        dim_val = yield ctx.expr(1)
-        dim = self._to_int(dim_val, ctx, "coords dim", strict=True)
+        """coords(shape, dim) - generate a coordinate field along one axis"""
+        shape = self._normalize_shape_arg((yield ctx.expr(0)), ctx, "coords shape")
+        dim = self._to_int((yield ctx.expr(1)), ctx, "coords dim", strict=True)
+        if dim < 0:
+            dim += len(shape)
+        if dim < 0 or dim >= len(shape):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: coords dim {dim} is outside shape rank {len(shape)}")
+
         dtype = torch.float32
         if len(ctx.expr()) > 2:
             template = yield ctx.expr(2)
             if not self._is_tensor(template):
                 raise ValueError(f"{ctx.start.line}:{ctx.start.column}: dtype_template must be a tensor")
             dtype = template.dtype
-        values = torch.arange(shape[dim], dtype=dtype, device=self.device)
-        view_shape = [1] * len(shape)
-        view_shape[dim] = shape[dim]
-        return values.view(*view_shape).expand(*shape)
+
+        start = [0.0] * len(shape)
+        end = [0.0] * len(shape)
+        end[dim] = 1.0
+        return self._gradient_field(shape, start, end, None, ctx).to(dtype)
 
     def visitScatterFunc(self, ctx):
         """scatter(x, dim, index, src) - scatter values along an axis"""

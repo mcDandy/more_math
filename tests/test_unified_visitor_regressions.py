@@ -236,6 +236,32 @@ def test_coords_uses_dtype_template():
     assert _visit("coords([2, 3], 1, t)", {"t": torch.zeros(1, dtype=torch.int64)}).dtype == torch.int64
 
 
+def test_coords_is_axis_aligned_gradient():
+    result = _visit("coordinates([2, 3], 1)", {})
+    assert torch.equal(result, torch.tensor([[0.0, 1.0, 2.0], [0.0, 1.0, 2.0]]))
+
+
+def test_gradient_extrapolates_and_applies_lambdas():
+    result = _visit("gradient([3], [1], [2], (v) -> v + 1, (t) -> t * 2, none)", {})
+    assert torch.equal(result, torch.tensor([-1.0, 1.0, 3.0]))
+
+
+def test_gradient_curve_can_return_coordinates_for_generator():
+    result = _visit("gradient([3], [0], [2], (p) -> p[0] + p[1], (t) -> [t, t * 2], none)", {})
+    assert torch.equal(result, torch.tensor([0.0, 1.5, 3.0]))
+
+
+def test_gradient_rotates_sampling_coordinates_about_midpoint():
+    result = _visit("gradient([3, 3], [0, 0], [2, 0], none, none, [1.5707963267948966])", {})
+    assert torch.allclose(result, torch.tensor([[0.5, 0.0, -0.5]]).expand(3, 3))
+
+
+def test_gradient_short_rotation_list_selects_roll_planes():
+    result = _visit("gradient([2, 2, 2], [0, 0, 0], [0, 1, 0], none, none, [1.5707963267948966])", {})
+    expected = torch.tensor([[[0.5, -0.5], [0.5, -0.5]]] * 2)
+    assert torch.allclose(result, expected)
+
+
 @pytest.mark.parametrize(
     "expression",
     (

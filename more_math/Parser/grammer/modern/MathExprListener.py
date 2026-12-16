@@ -2771,6 +2771,15 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#GradientFunc.
+    def enterGradientFunc(self, ctx:MathExprParser.GradientFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#GradientFunc.
+    def exitGradientFunc(self, ctx:MathExprParser.GradientFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#GatherFunc.
     def enterGatherFunc(self, ctx:MathExprParser.GatherFuncContext):
         pass

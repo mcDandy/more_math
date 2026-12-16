@@ -462,7 +462,11 @@ ___
 - `text_image(text, font, size, [max_width], [weight], [rotation_angle], [line_spacing], [italic], [underline])` - renders text to a 2D tensor with values in `0..1`.
   - `font` is an installed font name or a font file in a system font folder or the ComfyUI input folder; installed fonts are scanned once, so restart ComfyUI after installing new ones,
   - if the requested weight or italic face is missing, bold and italic are synthesized from the regular face.
-- `coordinates(shape, dim, [dtype])` / `coords` - generates a tensor whose values are the coordinates of each element along the specified dimension. The optional dtype template supplies the output dtype; defaults to float32.
+- `gradient(shape, start, end, [generator], [curve], [rotation])` - creates a scalar field by projecting the shape's coordinates onto the spatial line from `start` to `end`. Values extrapolate beyond `0..1`.
+  - `start` and `end` are coordinate lists with one value per shape dimension.
+  - `generator` and `curve` are optional one-argument lambdas, applied in curve-then-generator order to the projected field; omitted lambdas pass their input through.
+  - `rotation` is an optional list of plane-rotation angles in radians. A list no longer than the roll-plane count rotates only axes after the first; longer lists rotate all coordinate planes in `(0,1), (0,2), ...` order. Missing angles are zero. Sampling coordinates rotate about the start/end midpoint.
+- `coordinates(shape, dim, [dtype])` / `coords` - axis-aligned gradient yielding the index coordinate along `dim`. The optional dtype template supplies the output dtype; defaults to float32.
 
 
 ---

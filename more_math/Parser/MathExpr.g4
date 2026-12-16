@@ -1447,7 +1447,19 @@ func3:
 		  - dtype_template: tensor whose dtype the result uses (default: float32)
 		*/
 	| COORDS LPAREN expr COMMA expr (COMMA expr)? RPAREN	# CoordsFunc
-	    /**
+		/**
+		  gradient(shape, start, end, [generator], [curve], [rotation]) - generates a tensor field by projecting sample coordinates onto the spatial segment from start to end.
+		  - shape: output tensor shape
+		  - start: spatial start point, one coordinate per shape dimension
+		  - end: spatial end point, one coordinate per shape dimension
+		  - generator: optional one-argument lambda applied to the curve result
+		  - curve: optional one-argument lambda applied to the projected t field
+		  - rotation: optional list of plane-rotation angles in radians; omitted angles are zero
+		  - t extrapolates beyond 0..1 outside the segment; omitted lambdas pass their input through
+		  - rotation is applied to sample coordinates about the segment midpoint before projection
+		  */
+	| GRADIENT LPAREN expr COMMA expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN # GradientFunc
+		/**
 		   gather(x, dim, indices) - gathers elements of x along dim at the given indices. The result has the shape of indices.
 		   - x: source tensor
 		   - dim: dimension to gather along
@@ -2162,6 +2174,7 @@ STRING: '"' (~["\\\r\n] | '\\' .)* '"'
 	   | '\'' (~['\\\r\n] | '\\' .)* '\''
 	   ;
 
+GRADIENT: 'gradient';
 VARIABLE: ~[0-9 \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]
 		  ~[ \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]*;
 

@@ -23,7 +23,7 @@ You can also get the node from comfy manager under the name of More math.
 - Functions and variables in math expressions.
 - Conversion between `INT` and `FLOAT`, `INT` and `BOOLEAN`, and `AUDIO` and `IMAGE`.
   - Audio/spectrogram conversion encodes the STFT real part, log magnitude, and imaginary part into RGB; audio channels are stacked vertically. The inverse uses the real and imaginary channels and ignores log magnitude.
-- Node support for `FLOAT`, `STRING`, `CONDITIONING`, `LATENT`, `IMAGE`, `MASK`, `NOISE`, `AUDIO`, `VIDEO`, `MODEL`, `CLIP`, `VAE`, `LORA`, `SIGMAS`, and `GUIDER`.
+- Node support for `FLOAT`, `STRING`, `CONDITIONING`, `LATENT`, `IMAGE`, `MASK`, `NOISE`, `CURVE`, `AUDIO`, `VIDEO`, `MODEL`, `CLIP`, `VAE`, `LORA`, `SIGMAS`, and `GUIDER`.
 - Vector math with list literals `[v1, v2, ...]` and mixed operations between lists, scalars, and tensors.
 - Custom functions `funcname(variable, variable, ...)->expression;`
   - can be used later in expressions and in other custom functions,

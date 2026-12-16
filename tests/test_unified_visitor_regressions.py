@@ -2,9 +2,13 @@ import importlib
 import math
 import os
 
+import numpy as np
 import pytest
 import torch
 from PIL import ImageFont
+from comfy_api.input import CurveInput
+
+from more_math.CurveMathNode import CurveMathNode
 
 from more_math.Parser.UnifiedMathVisitor import ChangeTrackingDict, MathDict, UnifiedMathVisitor
 from more_math.helper_functions import checkLazyNew, parse_expr
@@ -78,6 +82,72 @@ def test_float8_operations_preserve_dtype(dtype_name):
 def test_lambda_calls_require_exact_argument_count(call):
     with pytest.raises(ValueError, match="Lambda expects 1 arguments"):
         _visit(f"f = (x) -> x; {call}", {})
+
+
+def test_curve_math_applies_function_expression_at_each_evaluation():
+    curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+    result, _ = CurveMathNode.execute({"V0": curve}, {"F0": 2.0}, "V0", "V0 * F0 + X")
+
+    assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [0.0, 1.5, 3.0])
+    assert result.points == [(0.0, 0.0), (1.0, 3.0)]
+
+
+def test_curve_math_combines_autogrowing_curve_inputs():
+    first = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+    second = CurveInput.from_raw({"points": [(0.0, 1.0), (1.0, 0.0)], "interpolation": "linear"})
+    result, _ = CurveMathNode.execute({"V0": first, "V1": second}, {}, "V0", "V0 + V1")
+
+    assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [1.0, 1.0, 1.0])
+
+
+@pytest.mark.parametrize(
+    ("length_mismatch", "expected_points"),
+    [
+        ("do nothing", [[0.0, 10.0], [1.0, 50.0]]),
+        ("tile", [[0.0, 10.0], [1.0, 50.0], [0.0, 10.0]]),
+        ("pad", [[0.0, 10.0], [1.0, 50.0], [0.0, 0.0]]),
+    ],
+)
+def test_curve_math_handles_different_point_counts(length_mismatch, expected_points):
+    first = CurveInput.from_raw({"points": [(0.0, 0.0), (0.5, 1.0), (1.0, 2.0)], "interpolation": "linear"})
+    second = CurveInput.from_raw({"points": [(0.0, 10.0), (1.0, 50.0)], "interpolation": "linear"})
+    result, _ = CurveMathNode.execute(
+        {"V0": first, "V1": second}, {}, "V1", "V0", length_mismatch=length_mismatch
+    )
+
+    assert result.control_points == expected_points
+
+
+def test_curve_math_errors_on_different_point_counts_by_default():
+    first = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+    second = CurveInput.from_raw({"points": [(0.0, 1.0), (0.5, 0.5), (1.0, 0.0)], "interpolation": "linear"})
+
+    with pytest.raises(ValueError, match="Curve control-point count mismatch"):
+        CurveMathNode.execute({"V0": first, "V1": second}, {}, "V0", "V0")
+
+
+def test_curve_math_rebuilds_v0_after_size_mismatch_normalization():
+    first = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+    second = CurveInput.from_raw({"points": [(0.0, 1.0), (0.5, 0.5), (1.0, 0.0)], "interpolation": "linear"})
+    result, _ = CurveMathNode.execute(
+        {"V0": first, "V1": second}, {}, "V0", "V0", length_mismatch="pad"
+    )
+
+    assert len(result.control_points) == 3
+    assert len(result.curves["V0"].points) == 3
+
+
+def test_curve_math_edits_control_points_before_function_evaluation():
+    curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+    result, _ = CurveMathNode.execute(
+        {"V0": curve},
+        {},
+        "transform_points(V0, [[1, 0, 0], [0, 2, 0], [0, 0, 1]])",
+        "V0",
+    )
+
+    assert result.points == [(0.0, 0.0), (1.0, 2.0)]
+    assert result.interp(0.5) == pytest.approx(1.0)
 
 
 def test_text_image_size_expression_is_evaluated_once(monkeypatch):

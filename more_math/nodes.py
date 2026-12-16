@@ -26,6 +26,7 @@ from .SpectrogramToAudioNode import SpectrogramToAudio
 from .AudioToSpectrogramNode import AudioToSpectrogram
 
 from .NoiseMathNode import NoiseMathNode
+from .CurveMathNode import CurveMathNode
 from .AudioMathNode import AudioMathNode
 from .StringMathNode import StringMathNode
 from .SelectiveGuiderMathNode import SelectiveGuiderMathNode
@@ -174,6 +175,7 @@ class MoreMathExtension(ComfyExtension):
             SigmasMathNode,
             GuiderMathNode,
             NoiseMathNode,
+            CurveMathNode,
             AudioMathNode,
             StringMathNode,
             ScriptTextInput,

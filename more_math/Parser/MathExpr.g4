@@ -1448,25 +1448,24 @@ func3:
 		*/
 	| COORDS LPAREN expr COMMA expr (COMMA expr)? RPAREN	# CoordsFunc
 		/**
-		  gradient(shape, start, end, [generator], [curve], [rotation]) - generates a tensor field by projecting sample coordinates onto the spatial segment from start to end.
-		  - shape: output tensor shape
+		  gradient(shape, start, end, [generator], [curve], [rotation]) - maps sample coordinates into a normalized space where start is (0, ..., 0) and end is (1, 0, ..., 0), then applies rotation.
+		  - shape: output sample shape
 		  - start: spatial start point, one coordinate per shape dimension
 		  - end: spatial end point, one coordinate per shape dimension
-		  - generator: optional one-argument lambda receiving the curve result and returning one scalar per output position, shaped like shape
-		  - curve: optional one-argument lambda receiving the shape-sized t field and returning point coordinates as component fields or a tensor with a trailing point dimension
-		  - rotation: optional list of plane-rotation angles in radians; omitted angles are zero
-		  - t extrapolates beyond 0..1 outside the segment; omitted lambdas pass their input through
-		  - rotation is applied to sample coordinates about the segment midpoint before projection
+		  - curve: optional one-argument lambda receiving the full shape-sized position batch as component fields or a tensor with a trailing coordinate dimension and returning new positions in the same form
+		  - generator: optional one-argument lambda called once with the full curve output (or normalized, rotated positions if curve is omitted), returning a scalar tensor shaped like shape with one value per sample
+		  - rotation: optional list of plane-rotation angles in radians, applied after normalization; omitted angles are zero
+		  - lambdas run in curve-then-generator order and pass their input through when omitted
 		  */
 	| GRADIENT LPAREN expr COMMA expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN # GradientFunc
 		/**
-		  curve(count, start, end, [curve_lambda], [rotation]) - projects a count-by-singleton sample space onto the segment from start to end and returns the sampled points as a float tensor shaped [point_count, point_dimension].
-		  - count: number of points to sample along the first sample-space dimension
-		  - start: spatial coordinate list with one value per sample-space dimension
-		  - end: spatial coordinate list with one value per sample-space dimension
-		  - curve_lambda: optional one-argument lambda receiving scalar t and returning one point as a numeric list or one-dimensional tensor; omitted lambda returns t as a one-dimensional point
-		  - rotation: optional list of plane-rotation angles in radians, applied about the start/end midpoint before projection
-		  - t extrapolates beyond 0..1 outside the segment; point coordinates are not restricted to grid indices
+		  curve(count, start, end, [curve_lambda], [rotation]) - samples a normalized and rotated coordinate space and returns a float tensor shaped [point_count, point_dimension].
+		  - count: nonnegative number of samples along the first sample-space axis; axis 0 of the result is the sample index
+		  - start: spatial coordinate list defining the input-space origin; one coordinate per sample-space dimension
+		  - end: spatial coordinate list defining the input-space endpoint; one coordinate per sample-space dimension, normalized to (1, 0, ..., 0)
+		  - curve_lambda: optional one-argument lambda receiving each normalized, rotated position as a coordinate list or one-dimensional tensor and returning a point as a numeric list or one-dimensional tensor; omitted lambda passes the position through
+		  - rotation: optional list of plane-rotation angles in radians, applied after normalization; uses gradient's plane ordering and defaults omitted angles to zero
+		  - start is normalized to (0, ..., 0); returned point coordinates are not restricted to grid indices
 		  */
 	| CURVE LPAREN expr COMMA expr COMMA expr (COMMA expr)? (COMMA expr)? RPAREN # CurveGeneratorFunc
 		/**

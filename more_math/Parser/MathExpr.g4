@@ -1469,6 +1469,13 @@ func3:
 		  */
 	| CURVE LPAREN expr COMMA expr COMMA expr (COMMA expr)? (COMMA expr)? RPAREN # CurveGeneratorFunc
 		/**
+		  halton(count, [shape]) - returns deterministic low-discrepancy points in [0, 1) as a float tensor shaped [count, point_dimension].
+		  - count: nonnegative number of points
+		  - shape: optional shape list whose rank sets point_dimension; defaults to the rank of the node's input shape
+		  - each coordinate dimension uses the next prime base in the Halton sequence
+		  */
+	| HALTON LPAREN expr (COMMA expr)? RPAREN # HaltonFunc
+		/**
 		   gather(x, dim, indices) - gathers elements of x along dim at the given indices. The result has the shape of indices.
 		   - x: source tensor
 		   - dim: dimension to gather along
@@ -2185,6 +2192,7 @@ STRING: '"' (~["\\\r\n] | '\\' .)* '"'
 
 GRADIENT: 'gradient';
 CURVE: 'curve';
+HALTON: 'halton';
 VARIABLE: ~[0-9 \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]
 		  ~[ \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]*;
 

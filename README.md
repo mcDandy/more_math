@@ -468,6 +468,7 @@ ___
   - `rotation` is an optional list of plane-rotation angles in radians, applied after normalization. A list no longer than the roll-plane count rotates only axes after the first; longer lists rotate all coordinate planes in `(0,1), (0,2), ...` order. Missing angles are zero.
 - `curve(count, start, end, [curve_lambda], [rotation])` - uses the same normalized and rotated coordinate space as `gradient`, then returns sampled points as a float tensor shaped `[point_count, point_dimension]`.
   - `start` and `end` are spatial coordinate lists with one value per sample-space dimension. `curve_lambda` receives each normalized, rotated position as a coordinate list or one-dimensional tensor and returns a new point; when omitted, each position passes through unchanged. Rotation follows the same plane order as `gradient`.
+- `halton(count, [shape])` - returns deterministic low-discrepancy points in `[0, 1)` as a float tensor shaped `[count, point_dimension]`. Each coordinate dimension uses the next prime base; `shape` is an optional shape list whose rank determines `point_dimension`, defaulting to the rank of the node's input shape.
 - `coordinates(shape, dim, [dtype])` / `coords` - axis-aligned gradient yielding the index coordinate along `dim`. The optional dtype template supplies the output dtype; defaults to float32.
 
 

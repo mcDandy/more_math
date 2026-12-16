@@ -2789,6 +2789,15 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#HaltonFunc.
+    def enterHaltonFunc(self, ctx:MathExprParser.HaltonFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#HaltonFunc.
+    def exitHaltonFunc(self, ctx:MathExprParser.HaltonFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#GatherFunc.
     def enterGatherFunc(self, ctx:MathExprParser.GatherFuncContext):
         pass

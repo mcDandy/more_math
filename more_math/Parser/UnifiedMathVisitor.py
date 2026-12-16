@@ -6643,6 +6643,49 @@ class UnifiedMathVisitor(MathExprVisitor):
             return torch.empty((0, 0), dtype=torch.float32, device=self.device)
         return torch.stack(points)
 
+    def visitHaltonFunc(self, ctx):
+        count = self._to_int((yield ctx.expr(0)), ctx, "halton count", strict=True)
+        if count < 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: halton count must be nonnegative")
+
+        shape = self.shape
+        if len(ctx.expr()) > 1:
+            shape = self._normalize_shape_arg((yield ctx.expr(1)), ctx, "halton shape")
+        dimensions = len(shape)
+        if dimensions == 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: halton shape must have at least one dimension")
+        if count == 0:
+            return torch.empty((0, dimensions), dtype=torch.float32, device=self.device)
+
+        primes = []
+        candidate = 2
+        while len(primes) < dimensions:
+            is_prime = True
+            for prime in primes:
+                if prime * prime > candidate:
+                    break
+                if candidate % prime == 0:
+                    is_prime = False
+                    break
+            if is_prime:
+                primes.append(candidate)
+            candidate += 1
+
+        indices = torch.arange(1, count + 1, dtype=torch.int64, device=self.device)
+        result = torch.empty((count, dimensions), dtype=torch.float32, device=self.device)
+        for dimension, base in enumerate(primes):
+            digits = indices
+            values = torch.zeros(count, dtype=torch.float32, device=self.device)
+            place = 1.0 / base
+            remaining = count
+            while remaining:
+                values.add_(digits.remainder(base).to(torch.float32), alpha=place)
+                digits = torch.div(digits, base, rounding_mode="floor")
+                place /= base
+                remaining //= base
+            result[:, dimension] = values
+        return result
+
     def visitCoordsFunc(self, ctx):
         """coords(shape, dim) - generate a coordinate field along one axis"""
         shape = self._normalize_shape_arg((yield ctx.expr(0)), ctx, "coords shape")

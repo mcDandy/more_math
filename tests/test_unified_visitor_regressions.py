@@ -279,6 +279,24 @@ def test_curve_generator_rotates_sample_space_before_projection():
     assert torch.equal(result, torch.tensor([[0.5], [0.5], [0.5]]))
 
 
+def test_halton_returns_low_discrepancy_points():
+    result = _visit("halton(3, [4, 4])", {})
+    expected = torch.tensor([[0.5, 1 / 3], [0.25, 2 / 3], [0.75, 1 / 9]])
+    assert result.shape == (3, 2)
+    assert torch.allclose(result, expected)
+
+
+def test_halton_defaults_to_visitor_shape_rank():
+    visitor = UnifiedMathVisitor({}, shape=(4, 5, 6))
+    result = visitor.visit(parse_expr("halton(2)"))
+    assert result.shape == (2, 3)
+
+
+def test_halton_rejects_negative_count():
+    with pytest.raises(ValueError, match="halton count must be nonnegative"):
+        _visit("halton(-1)", {})
+
+
 @pytest.mark.parametrize(
     "expression",
     (

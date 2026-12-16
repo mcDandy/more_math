@@ -1494,7 +1494,14 @@ func3:
 		  */
 	| RASTERIZE_POINTS LPAREN expr COMMA expr (COMMA expr)? RPAREN # RasterizePointsFunc
 		/**
-		   gather(x, dim, indices) - gathers elements of x along dim at the given indices. The result has the shape of indices.
+		  resample_curve(points, count, [smooth]) - resamples an ordered polyline to count points at even arc-length intervals, returning a float tensor shaped [count, point_dimension].
+		  - points: ordered point tensor shaped [point_count, point_dimension]
+		  - count: nonnegative number of output points
+		  - smooth: value from 0 to 1; 0 uses linear interpolation, 1 uses centripetal Catmull-Rom smoothing, and intermediate values blend between them (default: 0)
+		  */
+	| RESAMPLE_CURVE LPAREN expr COMMA expr (COMMA expr)? RPAREN # ResampleCurveFunc
+		/**
+		   gather(x, dim, indices) - gathers elements of x along dim at the given indices.
 		   - x: source tensor
 		   - dim: dimension to gather along
 		   - indices: indices along dim; the result has their shape
@@ -2214,6 +2221,7 @@ HALTON: 'halton';
 GRID_POINTS: 'grid_points';
 TRANSFORM_POINTS: 'transform_points';
 RASTERIZE_POINTS: 'rasterize_points';
+RESAMPLE_CURVE: 'resample_curve';
 VARIABLE: ~[0-9 \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]
 		  ~[ \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]*;
 

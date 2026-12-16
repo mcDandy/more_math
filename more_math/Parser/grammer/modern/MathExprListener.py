@@ -2825,6 +2825,15 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#ResampleCurveFunc.
+    def enterResampleCurveFunc(self, ctx:MathExprParser.ResampleCurveFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#ResampleCurveFunc.
+    def exitResampleCurveFunc(self, ctx:MathExprParser.ResampleCurveFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#GatherFunc.
     def enterGatherFunc(self, ctx:MathExprParser.GatherFuncContext):
         pass

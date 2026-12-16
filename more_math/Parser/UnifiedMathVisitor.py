@@ -6757,6 +6757,99 @@ class UnifiedMathVisitor(MathExprVisitor):
         result.index_put_(tuple(indices.unbind(dim=1)), values[in_bounds], accumulate=True)
         return result
 
+    def _resample_by_length(self, points, count):
+        if count == 0:
+            return points.new_empty((0, points.shape[1]))
+        if points.shape[0] == 1 or count == 1:
+            return points[:1].expand(count, -1)
+
+        segment_lengths = torch.linalg.vector_norm(points[1:] - points[:-1], dim=1)
+        cumulative_lengths = torch.cat((points.new_zeros((1,)), segment_lengths.cumsum(0)))
+        total_length = cumulative_lengths[-1]
+        targets = torch.linspace(0.0, 1.0, steps=count, dtype=points.dtype, device=points.device) * total_length
+        upper = torch.searchsorted(cumulative_lengths, targets, right=True).clamp(1, points.shape[0] - 1)
+        lower = upper - 1
+        fraction = (targets - cumulative_lengths[lower]) / (cumulative_lengths[upper] - cumulative_lengths[lower])
+        return points[lower] + (points[upper] - points[lower]) * fraction.unsqueeze(1)
+
+    def _sample_centripetal_catmull_rom(self, points, samples_per_segment):
+        if points.shape[0] < 3:
+            return points
+
+        epsilon = torch.finfo(points.dtype).eps
+        p0 = torch.cat((2 * points[:1] - points[1:2], points[:-2]), dim=0)
+        p1 = points[:-1]
+        p2 = points[1:]
+        p3 = torch.cat((points[2:], 2 * points[-1:] - points[-2:-1]), dim=0)
+
+        t0 = points.new_zeros(points.shape[0] - 1)
+        t1 = torch.linalg.vector_norm(p1 - p0, dim=1).clamp_min(epsilon).sqrt()
+        t2 = t1 + torch.linalg.vector_norm(p2 - p1, dim=1).clamp_min(epsilon).sqrt()
+        t3 = t2 + torch.linalg.vector_norm(p3 - p2, dim=1).clamp_min(epsilon).sqrt()
+        fractions = torch.arange(samples_per_segment, dtype=points.dtype, device=points.device) / samples_per_segment
+        u = t1[:, None] + (t2 - t1)[:, None] * fractions
+
+        a1 = ((t1[:, None] - u) / (t1 - t0)[:, None]).unsqueeze(-1) * p0[:, None, :] + ((u - t0[:, None]) / (t1 - t0)[:, None]).unsqueeze(-1) * p1[:, None, :]
+        a2 = ((t2[:, None] - u) / (t2 - t1)[:, None]).unsqueeze(-1) * p1[:, None, :] + ((u - t1[:, None]) / (t2 - t1)[:, None]).unsqueeze(-1) * p2[:, None, :]
+        a3 = ((t3[:, None] - u) / (t3 - t2)[:, None]).unsqueeze(-1) * p2[:, None, :] + ((u - t2[:, None]) / (t3 - t2)[:, None]).unsqueeze(-1) * p3[:, None, :]
+        b1 = ((t2[:, None] - u) / (t2 - t0)[:, None]).unsqueeze(-1) * a1 + ((u - t0[:, None]) / (t2 - t0)[:, None]).unsqueeze(-1) * a2
+        b2 = ((t3[:, None] - u) / (t3 - t1)[:, None]).unsqueeze(-1) * a2 + ((u - t1[:, None]) / (t3 - t1)[:, None]).unsqueeze(-1) * a3
+        samples = ((t2[:, None] - u) / (t2 - t1)[:, None]).unsqueeze(-1) * b1 + ((u - t1[:, None]) / (t2 - t1)[:, None]).unsqueeze(-1) * b2
+        return torch.cat((samples.reshape(-1, points.shape[1]), points[-1:]), dim=0)
+
+    def visitResampleCurveFunc(self, ctx):
+        points = self._promote_to_tensor((yield ctx.expr(0)))
+        if points.ndim != 2 or points.shape[1] == 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resample_curve points must have shape [point_count, point_dimension]")
+
+        count = self._to_int((yield ctx.expr(1)), ctx, "resample_curve count", strict=True)
+        if count < 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resample_curve count must be nonnegative")
+
+        smooth = 0.0
+        if len(ctx.expr()) > 2:
+            smooth_value = yield ctx.expr(2)
+            if smooth_value is not None:
+                if self._is_tensor(smooth_value):
+                    if smooth_value.numel() != 1:
+                        raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resample_curve smooth must be a scalar")
+                    smooth_value = smooth_value.item()
+                if not isinstance(smooth_value, (int, float)):
+                    raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resample_curve smooth must be a number")
+                smooth = float(smooth_value)
+        if smooth < 0.0 or smooth > 1.0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resample_curve smooth must be between 0 and 1")
+
+        output_dtype = points.dtype
+        if points.dtype in _FLOAT8_DTYPES:
+            compute_dtype = torch.float16
+        elif points.is_floating_point():
+            compute_dtype = points.dtype
+        else:
+            compute_dtype = output_dtype = torch.float32
+
+        if points.shape[0] == 0:
+            if count == 0:
+                return torch.empty((0, points.shape[1]), dtype=output_dtype, device=self.device)
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resample_curve requires at least one input point")
+
+        points = points.to(device=self.device, dtype=compute_dtype)
+
+        if points.shape[0] > 1:
+            lengths = torch.linalg.vector_norm(points[1:] - points[:-1], dim=1)
+            keep = torch.cat((torch.ones(1, dtype=torch.bool, device=self.device), lengths > 0))
+            points = points[keep]
+
+        linear = self._resample_by_length(points, count)
+        if smooth > 0.0 and points.shape[0] > 2 and count > 0:
+            samples_per_segment = min(64, max(8, math.ceil(count / (points.shape[0] - 1))))
+            smooth_curve = self._sample_centripetal_catmull_rom(points, samples_per_segment)
+            smooth_points = self._resample_by_length(smooth_curve, count)
+            result = torch.lerp(linear, smooth_points, smooth)
+        else:
+            result = linear
+        return result.to(dtype=output_dtype)
+
     def visitCoordsFunc(self, ctx):
         """coords(shape, dim) - generate a coordinate field along one axis"""
         shape = self._normalize_shape_arg((yield ctx.expr(0)), ctx, "coords shape")

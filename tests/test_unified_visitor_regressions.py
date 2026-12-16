@@ -313,6 +313,33 @@ def test_rasterize_points_sums_collisions_and_ignores_outside_points():
     assert torch.equal(result, torch.tensor([[5.0, 0.0], [0.0, 5.0]]))
 
 
+def test_resample_curve_uses_linear_arc_length_by_default():
+    result = _visit("resample_curve([[0, 0], [1, 0], [1, 3]], 5)", {})
+    expected = torch.tensor([[0, 0], [1, 0], [1, 1], [1, 2], [1, 3]], dtype=torch.float32)
+    assert torch.equal(result, expected)
+
+
+def test_resample_curve_smooths_path_and_preserves_endpoints():
+    points = [[0, 0], [1, 0], [1, 1]]
+    linear = _visit("resample_curve(points, 9)", {"points": points})
+    smooth = _visit("resample_curve(points, 9, 1)", {"points": points})
+    assert smooth.shape == (9, 2)
+    assert torch.equal(smooth[0], torch.tensor([0.0, 0.0]))
+    assert torch.equal(smooth[-1], torch.tensor([1.0, 1.0]))
+    assert not torch.allclose(smooth, linear)
+
+
+def test_resample_curve_handles_duplicate_points():
+    result = _visit("resample_curve([[2, 3], [2, 3], [2, 3]], 4, 1)", {})
+    assert torch.equal(result, torch.tensor([[2.0, 3.0]] * 4))
+
+
+def test_resample_curve_empty_input_can_produce_empty_float_output():
+    result = _visit("resample_curve(points, 0)", {"points": torch.empty((0, 2), dtype=torch.int64)})
+    assert result.shape == (0, 2)
+    assert result.dtype == torch.float32
+
+
 @pytest.mark.parametrize(
     "expression",
     (

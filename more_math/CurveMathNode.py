@@ -148,10 +148,10 @@ class CurveMathNode(io.ComfyNode):
                 ),
                 io.Combo.Input(
                     id="length_mismatch",
-                    options=["do nothing", "error", "tile", "pad"],
+                    options=["do nothing", "error", "tile", "pad", "interpolate"],
                     display_name="on size mismatch",
                     default="error",
-                    tooltip="How to handle different control-point counts. Tile repeats shorter inputs; pad fills missing points with zeros.",
+                    tooltip="How to handle different control-point counts. Interpolate samples every curve at the union of their control-point x positions.",
                 ),
                 io.Boolean.Input(
                     id="remember_stack",
@@ -185,9 +185,18 @@ class CurveMathNode(io.ComfyNode):
             if mismatches:
                 raise ValueError(f"Curve control-point count mismatch: V0 has {reference_count}; {', '.join(mismatches)}")
 
-        point_keys = list(points)
-        normalized_points = normalize_to_common_shape(*(points[key] for key in point_keys), mode=length_mismatch)
-        points = dict(zip(point_keys, normalized_points))
+        if length_mismatch == "interpolate":
+            point_xs = np.asarray(sorted({x for curve in curves.values() for x, _ in curve.points}), dtype=np.float64)
+            shared_xs = torch.as_tensor(point_xs, dtype=torch.float64, device="cpu")
+            points = {}
+            for key, curve in curves.items():
+                point_ys = torch.as_tensor(curve.interp_array(point_xs), dtype=torch.float64, device="cpu")
+                points[key] = torch.stack((shared_xs, point_ys.reshape(-1)), dim=1)
+        else:
+            point_keys = list(points)
+            normalized_points = normalize_to_common_shape(*(points[key] for key in point_keys), mode=length_mismatch)
+            points = dict(zip(point_keys, normalized_points))
+
         result = _visit_expression(points_expression, points, F, points["V0"].shape, work_stack)
         result = torch.as_tensor(result, dtype=torch.float64, device="cpu")
         if result.ndim != 2 or result.shape[1] != 2:

@@ -106,6 +106,7 @@ def test_curve_math_combines_autogrowing_curve_inputs():
         ("do nothing", [[0.0, 10.0], [1.0, 50.0]]),
         ("tile", [[0.0, 10.0], [1.0, 50.0], [0.0, 10.0]]),
         ("pad", [[0.0, 10.0], [1.0, 50.0], [0.0, 0.0]]),
+        ("interpolate", [[0.0, 10.0], [0.5, 30.0], [1.0, 50.0]]),
     ],
 )
 def test_curve_math_handles_different_point_counts(length_mismatch, expected_points):
@@ -116,6 +117,27 @@ def test_curve_math_handles_different_point_counts(length_mismatch, expected_poi
     )
 
     assert result.control_points == expected_points
+
+
+def test_curve_math_interpolation_uses_union_of_all_curve_knots():
+    first = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 10.0)], "interpolation": "linear"})
+    second = CurveInput.from_raw({"points": [(0.25, 20.0), (0.75, 40.0)], "interpolation": "linear"})
+    third = CurveInput.from_raw({"points": [(0.6, 60.0), (0.9, 90.0)], "interpolation": "linear"})
+    result, _ = CurveMathNode.execute(
+        {"V0": first, "V1": second, "V2": third}, {}, "V1", "V0", length_mismatch="interpolate"
+    )
+
+    assert np.allclose(
+        result.control_points,
+        [
+            [0.0, 20.0],
+            [0.25, 20.0],
+            [0.6, 34.0],
+            [0.75, 40.0],
+            [0.9, 40.0],
+            [1.0, 40.0],
+        ],
+    )
 
 
 def test_curve_math_errors_on_different_point_counts_by_default():

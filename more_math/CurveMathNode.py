@@ -53,14 +53,26 @@ def _curve_points(curve):
     return torch.tensor(curve.points, dtype=torch.float64).reshape(-1, 2)
 
 
+INTERPOLATIONS = {LinearCurve: "linear", MonotoneCubicCurve: "monotone_cubic"}
+
+
+def _interpolation_name(curve):
+    # Curve math output and foreign CurveInput subclasses keep their own name; unknown types
+    # fall back to the same default CurveInput.from_raw uses instead of rejecting the curve.
+    return getattr(curve, "interpolation", None) or INTERPOLATIONS.get(type(curve), "monotone_cubic")
+
+
 def _rebuild_curve(curve, points):
-    if isinstance(curve, LinearCurve):
-        interpolation = "linear"
-    elif isinstance(curve, MonotoneCubicCurve):
-        interpolation = "monotone_cubic"
-    else:
-        raise TypeError(f"Cannot rebuild control points for curve type {type(curve).__name__}")
-    return CurveInput.from_raw({"points": points.tolist(), "interpolation": interpolation})
+    return CurveInput.from_raw({"points": points.tolist(), "interpolation": _interpolation_name(curve)})
+
+
+def _union_knots(curves):
+    """Sorted control-point x positions with near-duplicates merged into a single knot."""
+    knots = []
+    for x in sorted({x for curve in curves.values() for x, _ in curve.points}):
+        if not knots or abs(x - knots[-1]) > 1e-9 * max(1.0, abs(x)):
+            knots.append(x)
+    return np.asarray(knots, dtype=np.float64)
 
 
 def _result_tensor(result, shape, name):
@@ -73,26 +85,33 @@ def _result_tensor(result, shape, name):
 
 
 class CurveFunctionExecutor(CurveInput):
-    def __init__(self, curves, control_points, expression, F, stack):
+    """Curve whose values are produced by evaluating an expression over its input curves."""
+
+    def __init__(self, curves, control_points, expression, F, stack, remember_stack, interpolation):
         self.curves = curves
         self.control_points = control_points
         self.expression = expression
         self.F = F
         self.stack = stack
+        self.remember_stack = remember_stack
+        self.interpolation = interpolation
 
     @property
     def points(self):
         if not self.control_points:
             return []
         xs = np.asarray([point[0] for point in self.control_points], dtype=np.float64)
-        result = self._evaluate(xs, copy.deepcopy(self.stack))
+        result = self._evaluate(xs, self._evaluation_stack())
         return list(zip(xs.tolist(), result.tolist()))
 
     def interp(self, x: float) -> float:
         return float(self.interp_array(np.asarray([x], dtype=np.float64))[0])
 
     def interp_array(self, xs: np.ndarray) -> np.ndarray:
-        return self._evaluate(xs, self.stack)
+        return self._evaluate(xs, self._evaluation_stack())
+
+    def _evaluation_stack(self):
+        return self.stack if self.remember_stack else copy.deepcopy(self.stack)
 
     def _evaluate(self, xs, stack):
         xs = np.asarray(xs, dtype=np.float64)
@@ -139,24 +158,25 @@ class CurveMathNode(io.ComfyNode):
                 io.MultiType.Input(
                     io.String.Input("points_expression", default="V0", multiline=False),
                     types=[io.String, MrmthParseTree],
-                    tooltip="Expression applied to control-point tensors V0, V1, ...; use the size-mismatch dropdown to handle different point counts.",
+                    tooltip="Expression applied to the control-point arrays V0, V1, ...; each is an [N, 2] tensor of [x, y] rows, so math on it moves x too. X is V0's x column. Use the size-mismatch dropdown to handle different point counts.",
                 ),
                 io.MultiType.Input(
                     io.String.Input("function_expression", default="V0", multiline=False),
                     types=[io.String, MrmthParseTree],
-                    tooltip="Expression applied to each input curve's evaluated values V0, V1, ...; X contains the x positions.",
+                    tooltip="Expression applied to the evaluated curve values V0, V1, ... sampled at X. Lowercase x is the F1 input, uppercase X is the sample positions.",
                 ),
                 io.Combo.Input(
                     id="length_mismatch",
                     options=["do nothing", "error", "tile", "pad", "interpolate"],
                     display_name="on size mismatch",
                     default="error",
-                    tooltip="How to handle different control-point counts. Interpolate samples every curve at the union of their control-point x positions.",
+                    tooltip="How to handle different control-point counts. Tile and pad treat the control points as plain [N, 2] tensors, so the x column is tiled or padded along with y; interpolate resamples every curve at the union of their control-point x positions.",
                 ),
                 io.Boolean.Input(
                     id="remember_stack",
                     default=False,
                     display_name="Remember stack across evaluation",
+                    tooltip="Keep stack_push/stack_pop state between evaluations. Off reuses the input stack unchanged for the points script and for every sample of the function script; on lets both accumulate state into the returned stack.",
                 ),
                 MrmthStack.Input(id="stack", optional=True),
             ],
@@ -186,7 +206,7 @@ class CurveMathNode(io.ComfyNode):
                 raise ValueError(f"Curve control-point count mismatch: V0 has {reference_count}; {', '.join(mismatches)}")
 
         if length_mismatch == "interpolate":
-            point_xs = np.asarray(sorted({x for curve in curves.values() for x, _ in curve.points}), dtype=np.float64)
+            point_xs = _union_knots(curves)
             shared_xs = torch.as_tensor(point_xs, dtype=torch.float64, device="cpu")
             points = {}
             for key, curve in curves.items():
@@ -197,13 +217,21 @@ class CurveMathNode(io.ComfyNode):
             normalized_points = normalize_to_common_shape(*(points[key] for key in point_keys), mode=length_mismatch)
             points = dict(zip(point_keys, normalized_points))
 
-        result = _visit_expression(points_expression, points, F, points["V0"].shape, work_stack)
+        result = _visit_expression(points_expression, points, F, points["V0"].shape, work_stack, points["V0"][:, :1])
         result = torch.as_tensor(result, dtype=torch.float64, device="cpu")
         if result.ndim != 2 or result.shape[1] != 2:
             raise ValueError(f"Control-points expression must return an [N, 2] tensor, got {tuple(result.shape)}")
         if not torch.equal(result, original_v0_points):
             curves["V0"] = _rebuild_curve(curves["V0"], result)
 
-        output_curve = CurveFunctionExecutor(curves, result.tolist(), function_expression, F, work_stack)
+        output_curve = CurveFunctionExecutor(
+            curves,
+            result.tolist(),
+            function_expression,
+            F,
+            work_stack,
+            remember_stack,
+            _interpolation_name(curves["V0"]),
+        )
         returned_stack = work_stack if remember_stack else copy.deepcopy(work_stack)
         return (output_curve, returned_stack)

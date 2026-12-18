@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import torch
 from PIL import ImageFont
-from comfy_api.input import CurveInput
+from comfy_api.input import CurveInput, MonotoneCubicCurve
 
 from more_math.CurveMathNode import CurveMathNode
 
@@ -82,6 +82,23 @@ def test_float8_operations_preserve_dtype(dtype_name):
 def test_lambda_calls_require_exact_argument_count(call):
     with pytest.raises(ValueError, match="Lambda expects 1 arguments"):
         _visit(f"f = (x) -> x; {call}", {})
+
+
+class UnregisteredCurve(CurveInput):
+    """Curve type that CurveInput.from_raw passes through unchanged and cannot rebuild."""
+
+    def __init__(self, control_points):
+        self._inner = MonotoneCubicCurve(control_points)
+
+    @property
+    def points(self):
+        return self._inner.points
+
+    def interp(self, x):
+        return self._inner.interp(x)
+
+    def interp_array(self, xs):
+        return self._inner.interp_array(xs)
 
 
 def test_curve_math_applies_function_expression_at_each_evaluation():
@@ -170,6 +187,63 @@ def test_curve_math_edits_control_points_before_function_evaluation():
 
     assert result.points == [(0.0, 0.0), (1.0, 2.0)]
     assert result.interp(0.5) == pytest.approx(1.0)
+
+
+def test_curve_math_output_chains_into_another_curve_math_node():
+    curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+    first, _ = CurveMathNode.execute({"V0": curve}, {}, "V0 * 2", "V0")
+    second, _ = CurveMathNode.execute({"V0": first}, {}, "V0 * 3", "V0")
+
+    assert second.points == [(0.0, 0.0), (6.0, 6.0)]
+    assert np.allclose(second.interp_array(np.array([0.0, 3.0, 6.0])), [0.0, 3.0, 6.0])
+
+
+def test_curve_math_rebuilds_unknown_curve_types():
+    curve = UnregisteredCurve([(0.0, 0.0), (1.0, 1.0)])
+    result, _ = CurveMathNode.execute({"V0": curve}, {}, "V0 * 2", "V0")
+
+    assert result.interpolation == "monotone_cubic"
+    assert result.points == [(0.0, 0.0), (2.0, 2.0)]
+
+
+def test_curve_math_points_expression_exposes_x_column():
+    curve = CurveInput.from_raw({"points": [(0.0, 2.0), (1.0, 4.0)], "interpolation": "linear"})
+    result, _ = CurveMathNode.execute({"V0": curve}, {}, "V0 * (1 + X)", "V0")
+
+    assert result.points == [(0.0, 2.0), (2.0, 8.0)]
+
+
+def test_curve_math_function_script_stack_is_not_remembered_by_default():
+    curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+    result, stack = CurveMathNode.execute({"V0": curve}, {}, "V0", "stack_push(0, V0); V0")
+
+    for _ in range(3):
+        assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [0.0, 0.5, 1.0])
+    assert result.stack == {}
+    assert stack == {}
+
+
+def test_curve_math_function_script_stack_is_remembered_when_enabled():
+    curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+    result, stack = CurveMathNode.execute(
+        {"V0": curve}, {}, "V0", "stack_push(0, V0); V0", remember_stack=True
+    )
+
+    result.interp_array(np.array([0.5]))
+    result.interp_array(np.array([0.0, 1.0]))
+
+    assert stack is result.stack
+    assert len(stack[0]) == 2
+
+
+def test_curve_math_interpolate_merges_near_duplicate_knots():
+    first = CurveInput.from_raw({"points": [(0.0, 0.0), (0.5, 5.0), (1.0, 10.0)], "interpolation": "linear"})
+    second = CurveInput.from_raw({"points": [(0.0, 1.0), (0.5 + 1e-12, 2.0), (1.0, 3.0)], "interpolation": "linear"})
+    result, _ = CurveMathNode.execute(
+        {"V0": first, "V1": second}, {}, "V0", "V0", length_mismatch="interpolate"
+    )
+
+    assert [x for x, _ in result.control_points] == [0.0, 0.5, 1.0]
 
 
 def test_text_image_size_expression_is_evaluated_once(monkeypatch):

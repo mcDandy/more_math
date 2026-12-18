@@ -87,13 +87,12 @@ def _result_tensor(result, shape, name):
 class CurveFunctionExecutor(CurveInput):
     """Curve whose values are produced by evaluating an expression over its input curves."""
 
-    def __init__(self, curves, control_points, expression, F, stack, remember_stack, interpolation):
+    def __init__(self, curves, control_points, expression, F, stack, interpolation):
         self.curves = curves
         self.control_points = control_points
         self.expression = expression
         self.F = F
         self.stack = stack
-        self.remember_stack = remember_stack
         self.interpolation = interpolation
 
     @property
@@ -101,19 +100,16 @@ class CurveFunctionExecutor(CurveInput):
         if not self.control_points:
             return []
         xs = np.asarray([point[0] for point in self.control_points], dtype=np.float64)
-        result = self._evaluate(xs, self._evaluation_stack())
+        result = self._evaluate(xs)
         return list(zip(xs.tolist(), result.tolist()))
 
     def interp(self, x: float) -> float:
         return float(self.interp_array(np.asarray([x], dtype=np.float64))[0])
 
     def interp_array(self, xs: np.ndarray) -> np.ndarray:
-        return self._evaluate(xs, self._evaluation_stack())
+        return self._evaluate(xs)
 
-    def _evaluation_stack(self):
-        return self.stack if self.remember_stack else copy.deepcopy(self.stack)
-
-    def _evaluate(self, xs, stack):
+    def _evaluate(self, xs):
         xs = np.asarray(xs, dtype=np.float64)
         flat_xs = xs.reshape(-1)
         if flat_xs.size == 0:
@@ -124,7 +120,7 @@ class CurveFunctionExecutor(CurveInput):
             name: torch.tensor(curve.interp_array(flat_xs), dtype=torch.float64, device="cpu")
             for name, curve in self.curves.items()
         }
-        result = _visit_expression(self.expression, values, self.F, x_tensor.shape, stack, x_tensor)
+        result = _visit_expression(self.expression, values, self.F, x_tensor.shape, self.stack, x_tensor)
         result = _result_tensor(result, x_tensor.shape, "Curve function expression").numpy()
         return result.reshape(xs.shape)
 
@@ -175,8 +171,8 @@ class CurveMathNode(io.ComfyNode):
                 io.Boolean.Input(
                     id="remember_stack",
                     default=False,
-                    display_name="Remember stack across evaluation",
-                    tooltip="Keep stack_push/stack_pop state between evaluations. Off reuses the input stack unchanged for the points script and for every sample of the function script; on lets both accumulate state into the returned stack.",
+                    display_name="Remember stack across batch",
+                    tooltip="When the node runs multiple times in an execution, off gives every run a copy of the input stack so the runs do not affect each other, and on uses the input stack itself so each run starts from the stack the previous run produced.",
                 ),
                 MrmthStack.Input(id="stack", optional=True),
             ],
@@ -230,8 +226,6 @@ class CurveMathNode(io.ComfyNode):
             function_expression,
             F,
             work_stack,
-            remember_stack,
             _interpolation_name(curves["V0"]),
         )
-        returned_stack = work_stack if remember_stack else copy.deepcopy(work_stack)
-        return (output_curve, returned_stack)
+        return (output_curve, work_stack)

@@ -213,27 +213,34 @@ def test_curve_math_points_expression_exposes_x_column():
     assert result.points == [(0.0, 2.0), (2.0, 8.0)]
 
 
-def test_curve_math_function_script_stack_is_not_remembered_by_default():
+def test_curve_math_stack_off_gives_every_node_run_the_input_stack():
     curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
-    result, stack = CurveMathNode.execute({"V0": curve}, {}, "V0", "stack_push(0, V0); V0")
+    input_stack = {}
 
-    for _ in range(3):
-        assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [0.0, 0.5, 1.0])
-    assert result.stack == {}
-    assert stack == {}
+    first, first_stack = CurveMathNode.execute({"V0": curve}, {}, "V0", "stack_push(0, V0); V0", stack=input_stack)
+    first.interp_array(np.array([0.5]))
+
+    assert input_stack == {}
+    assert len(first_stack[0]) == 1
+
+    second, _ = CurveMathNode.execute({"V0": curve}, {}, "V0", "stack_has(0)", stack=input_stack)
+    assert np.allclose(second.interp_array(np.array([0.5])), 0.0)
 
 
-def test_curve_math_function_script_stack_is_remembered_when_enabled():
+def test_curve_math_stack_on_gives_each_node_run_the_previous_runs_stack():
     curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
-    result, stack = CurveMathNode.execute(
-        {"V0": curve}, {}, "V0", "stack_push(0, V0); V0", remember_stack=True
+    input_stack = {}
+
+    first, first_stack = CurveMathNode.execute(
+        {"V0": curve}, {}, "V0", "stack_push(0, V0); V0", remember_stack=True, stack=input_stack
     )
+    first.interp_array(np.array([0.5]))
 
-    result.interp_array(np.array([0.5]))
-    result.interp_array(np.array([0.0, 1.0]))
+    assert first_stack is input_stack
+    assert len(input_stack[0]) == 1
 
-    assert stack is result.stack
-    assert len(stack[0]) == 2
+    second, _ = CurveMathNode.execute({"V0": curve}, {}, "V0", "stack_has(0)", remember_stack=True, stack=input_stack)
+    assert np.allclose(second.interp_array(np.array([0.5])), 1.0)
 
 
 def test_curve_math_interpolate_merges_near_duplicate_knots():

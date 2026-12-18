@@ -159,7 +159,7 @@ class CurveMathNode(io.ComfyNode):
                 io.MultiType.Input(
                     io.String.Input("function_expression", default="V0", multiline=False),
                     types=[io.String, MrmthParseTree],
-                    tooltip="Expression applied to the evaluated curve values V0, V1, ... sampled at X. Lowercase x is the F1 input, uppercase X is the sample positions.",
+                    tooltip="Expression applied to the evaluated curve values V0, V1, ... sampled at X. Lowercase x is the F1 input, uppercase X is the sample positions. Warning: it runs again on every sample, so avoid stateful functions like stack_push and stack_pop here.",
                 ),
                 io.Combo.Input(
                     id="length_mismatch",

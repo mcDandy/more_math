@@ -1,8 +1,16 @@
-from .helper_functions import generate_dim_variables, parse_expr, as_tensor, get_v_variable, get_f_variable, get_tensor_device, move_to_device, LazyVariableDict, checkLazyNew
+from .helper_functions import generate_dim_variables, parse_expr, as_tensor, set_f_variables, get_tensor_device, move_to_device, LazyVariableDict, make_lazy, lazy_v_variables, needed_input_names, union_keys, const_f_variables, first_input, LEGACY_ALIASES
 from .Parser.UnifiedMathVisitor import MathDict, UnifiedMathVisitor
 import comfy.model_management
+import comfy.utils
 import torch
 from collections.abc import Mapping
+
+
+def calculate_lora_patches(Expr, V, F, stack, dict_mode, use_compute_device):
+    """Dispatch to the autogrow or dict-mode LoRA calculation, with a progress bar sized to V0."""
+    pbar = comfy.utils.ProgressBar(len(first_input(V, "LoRA")))
+    calculate = calculate_lora_dict_dict_mode if dict_mode else calculate_lora_dict_autogrow
+    return calculate(Expr, V=V, F=F, pbar=pbar, mapping=LEGACY_ALIASES, stack=stack, use_compute_device=use_compute_device)
 
 
 def calculate_lora_dict_autogrow(Expr, V, F, pbar=None, mapping=None, stack=None, use_compute_device=False):
@@ -21,37 +29,20 @@ def calculate_lora_dict_autogrow(Expr, V, F, pbar=None, mapping=None, stack=None
     if F is None: F = {}
     if mapping is None: mapping = {}
 
-    needed_vars = checkLazyNew(Expr, V, F)
-    needed_v_names = [v_name for v_name in V.keys() if v_name in needed_vars]
-    if not needed_v_names:
-        needed_v_names = [v_name for v_name in V.keys() if V.get(v_name) is not None]
+    needed_v_names = needed_input_names(Expr, V, F)
 
     if not any(V.get(v_name) is not None for v_name in needed_v_names):
         return {}
 
     # Collect all unique keys from all inputs, preserving order from first input
-    all_keys_list = []
-    seen_keys = set()
-    for d in V.values():
-        if d is None:
-            continue
-        for key in d.keys():
-            if key not in seen_keys:
-                seen_keys.add(key)
-                all_keys_list.append(key)
+    all_keys_list = union_keys(d for d in V.values() if d is not None)
 
     tree = parse_expr(Expr) if isinstance(Expr, str) else Expr
 
     original_device = None
     compute_device = comfy.model_management.get_torch_device() if use_compute_device else None
 
-    const_f_vars = {k: val if val is not None else 0.0 for k, val in F.items()}
-    const_f_alias_vars = {
-        alias: (F[target] if F[target] is not None else 0.0)
-        for alias, target in mapping.items()
-        if target in F
-    }
-    mapping_items = tuple(mapping.items())
+    const_f_vars, const_f_alias_vars, mapping_items = const_f_variables(F, mapping)
 
     input_dicts = {}
     for v_name in needed_v_names:
@@ -65,12 +56,6 @@ def calculate_lora_dict_autogrow(Expr, V, F, pbar=None, mapping=None, stack=None
         input_dicts[v_name] = d
 
     layer_count = len(all_keys_list)
-
-    def make_lazy(value_fn):
-        def lazy_eval():
-            return value_fn()
-        lazy_eval.is_lazy_var = True
-        return lazy_eval
 
     result = {}
 
@@ -114,33 +99,13 @@ def calculate_lora_dict_autogrow(Expr, V, F, pbar=None, mapping=None, stack=None
             elif target.startswith("V") and target[1:].isdigit():
                 variables[alias] = make_lazy(lambda rt=ref_tensor: torch.zeros_like(rt))
 
-        v_cache = [None]
+        set_f_variables(variables, F)
 
-        def lazy_v_stack():
-            if v_cache[0] is None:
-                v_cache[0] = get_v_variable(variables)
-            return v_cache[0][0]
-
-        lazy_v_stack.is_lazy_var = True
-
-        def lazy_v_count():
-            if v_cache[0] is None:
-                v_cache[0] = get_v_variable(variables)
-            return float(v_cache[0][1])
-
-        lazy_v_count.is_lazy_var = True
-
+        variables = variables | generate_dim_variables(ref_tensor)
+        lazy_v_stack, lazy_v_count = lazy_v_variables(variables)
         variables["V"] = lazy_v_stack
         variables["Vcnt"] = lazy_v_count
         variables["V_count"] = lazy_v_count
-
-        f_stacked, f_cnt = get_f_variable(F)
-        if f_stacked is not None:
-            variables["F"] = f_stacked
-            variables["Fcnt"] = float(f_cnt)
-            variables["F_count"] = float(f_cnt)
-
-        variables = variables | generate_dim_variables(ref_tensor)
 
         visitor = UnifiedMathVisitor(variables, ref_tensor.shape, state_storage=stack)
         res = visitor.visit(tree)
@@ -165,24 +130,13 @@ def calculate_lora_dict_dict_mode(Expr, V, F, pbar=None, mapping=None, stack=Non
     if mapping is None:
         mapping = {}
 
-    needed_vars = checkLazyNew(Expr, V, F)
-    needed_v_names = [name for name in V if name in needed_vars]
-    if "V0" in V and "V0" not in needed_v_names:
-        needed_v_names.append("V0")
-    if not needed_v_names:
-        needed_v_names = [name for name, value in V.items() if value is not None]
+    needed_v_names = needed_input_names(Expr, V, F, needs_v0=True)
 
     input_dicts = {name: V[name] for name in needed_v_names if V.get(name) is not None}
     if not input_dicts:
         return {}
 
-    all_keys = []
-    seen_keys = set()
-    for value in input_dicts.values():
-        for key in value:
-            if key not in seen_keys:
-                seen_keys.add(key)
-                all_keys.append(key)
+    all_keys = union_keys(input_dicts.values())
 
     compute_device = comfy.model_management.get_torch_device() if use_compute_device else None
     original_device = get_tensor_device(next(iter(input_dicts.values())))

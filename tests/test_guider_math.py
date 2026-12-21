@@ -1,7 +1,7 @@
 import torch
 import unittest
 from unittest.mock import MagicMock
-from more_math.GuiderMathNode import MathGuider
+from more_math.GuiderMathNode import GuiderMathNode, MathGuider
 
 class MockGuider:
     def __init__(self, value, device="cpu"):
@@ -18,6 +18,15 @@ class MockGuider:
         return torch.full_like(x, self.value)
 
 class TestMathGuider(unittest.TestCase):
+    def test_check_lazy_status_requests_float_link_by_prompt_name(self):
+        required = GuiderMathNode.check_lazy_status(
+            "w",
+            "sample",
+            {"V0": (None, "V.V0")},
+            {"F0": (None, "F.F0")},
+        )
+        self.assertEqual(required, ["F.F0"])
+
     def test_math_guider_call(self):
         # Setup input guiders
         g0 = MockGuider(1.0)

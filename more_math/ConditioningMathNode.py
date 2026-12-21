@@ -68,9 +68,9 @@ class ConditioningMathNode(io.ComfyNode):
 
     @classmethod
     def check_lazy_status(cls, Expression,Expression_pi, V, F, length_mismatch="tile", batching=0,remember_stack=False,use_compute_device=True, stack=None):
-        d = checkLazyNew(Expression,V,F)
-        b = checkLazyNew(Expression_pi,V,F)
-        return d|b
+        d = checkLazyNew(Expression,V,F,original_input_keys=True)
+        b = checkLazyNew(Expression_pi,V,F,original_input_keys=True)
+        return list(d|b)
 
 
     @classmethod

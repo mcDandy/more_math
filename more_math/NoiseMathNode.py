@@ -54,7 +54,7 @@ class NoiseMathNode(io.ComfyNode):
 
     @classmethod
     def check_lazy_status(cls, Noise, V, F,remember_stack=False,stack=None):
-        return checkLazyNew(Noise,V,F)
+        return list(checkLazyNew(Noise,V,F,original_input_keys=True))
 
     @classmethod
     def execute(cls, Noise, V,F,remember_stack=False,stack=None):

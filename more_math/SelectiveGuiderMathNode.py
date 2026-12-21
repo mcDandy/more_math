@@ -61,7 +61,7 @@ class SelectiveGuiderMathNode(io.ComfyNode):
         stack=None,
         all_layers=False,
     ):
-        return checkLazyNew(Expression, {}, F)
+        return list(checkLazyNew(Expression, {}, F, original_input_keys=True))
 
     @classmethod
     def execute(

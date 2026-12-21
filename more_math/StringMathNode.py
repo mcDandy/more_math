@@ -54,7 +54,7 @@ class StringMathNode(io.ComfyNode):
 
     @classmethod
     def check_lazy_status(cls, Expression, V, F,batching=0, remember_stack=False,stack=None):
-        return checkLazyNew(Expression,V,F)
+        return list(checkLazyNew(Expression,V,F,original_input_keys=True))
 
 
     @classmethod

@@ -57,7 +57,7 @@ class LoraMathNode(io.ComfyNode):
 
     @classmethod
     def check_lazy_status(cls, Expression, V, F, use_compute_device=True, stack=None, dict_mode=False):
-        return checkLazyNew(Expression, V, F)
+        return list(checkLazyNew(Expression, V, F, original_input_keys=True))
 
     @classmethod
     def execute(cls, V, F, Expression, use_compute_device=True, stack=None, dict_mode=False) -> io.NodeOutput:

@@ -60,7 +60,7 @@ class FloatMathNode(io.ComfyNode):
     @classmethod
     def check_lazy_status(cls, FloatFunc, V, remember_stack=False, stack=None):
         # remember_stack ani stack nemění lazy logiku
-        return checkLazyNew(FloatFunc, V, V)
+        return list(checkLazyNew(FloatFunc, V, V, original_input_keys=True))
 
     @classmethod
     def execute(cls, FloatFunc, V, remember_stack=False, stack=None):

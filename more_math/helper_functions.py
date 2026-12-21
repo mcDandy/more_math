@@ -380,7 +380,12 @@ def _collect_vars_from_node( node, needed_vars, assigned_vars, shadowed_vars):
     for i in range(node.getChildCount()):
         _collect_vars_from_node(node.getChild(i), needed_vars, assigned_vars, shadowed_vars)
 
-def checkLazyNew(Expression, V, F):
+def checkLazyNew(Expression, V, F, original_input_keys=False):
+    def group_inputs(inputs):
+        if isinstance(inputs, tuple) and len(inputs) == 2 and isinstance(inputs[1], str):
+            inputs = inputs[0]
+        return inputs if isinstance(inputs, dict) else {}
+
     tree = None
     parser = None
     if isinstance(Expression,str):
@@ -430,9 +435,9 @@ def checkLazyNew(Expression, V, F):
     for var in needed_vars:
         norm = aliases.get(var, var)
         if var == "V":
-            needed.update(V.keys())
+            needed.update(group_inputs(V).keys())
         if var == "F":
-            needed.update(F.keys())
+            needed.update(group_inputs(F).keys())
         # Handle NestedTensor component variables like V1_0 or F2_3 by mapping back to V1/F2
         comp_match = re.fullmatch(r"([VF]\d+)_(\d+)", norm)
         if comp_match:
@@ -446,5 +451,13 @@ def checkLazyNew(Expression, V, F):
             delta_base = aliases.get(norm[:-2], norm[:-2])
             if re.fullmatch(r"[VF][0-9]+", delta_base):
                 needed.add(delta_base)
+
+    if original_input_keys:
+        input_keys = {}
+        for inputs in (V, F):
+            for name, value in group_inputs(inputs).items():
+                if isinstance(value, tuple) and len(value) == 2 and isinstance(value[1], str):
+                    input_keys[name] = value[1]
+        needed = {input_keys.get(name, name) for name in needed}
 
     return needed

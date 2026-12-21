@@ -5,6 +5,15 @@ import torch
 from more_math.SelectiveGuiderMathNode import SelectiveGuiderMathNode
 
 
+def test_check_lazy_status_requests_float_link_by_prompt_name():
+    required = SelectiveGuiderMathNode.check_lazy_status(
+        None,
+        {"F0": (None, "F.F0")},
+        "w",
+    )
+    assert required == ["F.F0"]
+
+
 def make_guider(hook_target, layer_x=0, all_layers=False):
     guider = SimpleNamespace(model_options={})
     SelectiveGuiderMathNode.execute(

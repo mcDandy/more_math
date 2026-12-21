@@ -64,9 +64,9 @@ class GuiderMathNode(io.ComfyNode):
 
     @classmethod
     def check_lazy_status(cls, Expression,Expression1, V, F,remember_stack=True,stack=None):
-        d = checkLazyNew(Expression,V,F)
-        b = checkLazyNew(Expression1,V,F)
-        return d|b
+        d = checkLazyNew(Expression,V,F,original_input_keys=True)
+        b = checkLazyNew(Expression1,V,F,original_input_keys=True)
+        return list(d|b)
 
 
     @classmethod

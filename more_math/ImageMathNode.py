@@ -64,7 +64,7 @@ class ImageMathNode(io.ComfyNode):
 
     @classmethod
     def check_lazy_status(cls, Expression, V, F, length_mismatch="tile",batching=0,remember_stack=False,use_compute_device=True,stack=None):
-        return checkLazyNew(Expression,V,F)
+        return list(checkLazyNew(Expression,V,F,original_input_keys=True))
 
     @classmethod
     def execute(cls, V, F, Expression, length_mismatch="error",batching=0,remember_stack=False,use_compute_device=True,stack=None):

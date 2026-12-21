@@ -557,6 +557,30 @@ def test_lazy_check_finds_hidden_reads(expression, needed):
     assert ("F0" in checkLazyNew(expression, {"V0": 1.0}, {"F0": None})) == needed
 
 
+@pytest.mark.parametrize("expression, expected", [
+    ("w", {"F.F0"}),
+    ("F1", {"F.F1"}),
+    ("F", {"F.F0", "F.F1"}),
+])
+def test_lazy_check_returns_original_autogrow_input_keys(expression, expected):
+    floats = {
+        "F0": (None, "F.F0"),
+        "F1": (None, "F.F1"),
+    }
+
+    assert checkLazyNew(expression, {}, floats, original_input_keys=True) == expected
+
+
+def test_lazy_check_accepts_empty_autogrow_group():
+    assert checkLazyNew("F", {}, ({}, "F"), original_input_keys=True) == set()
+    assert checkLazyNew(
+        "V0",
+        {"V0": (None, "V.V0")},
+        ({}, "F"),
+        original_input_keys=True,
+    ) == {"V.V0"}
+
+
 def test_unconnected_stack_is_not_shared_between_runs():
     FloatMathNode.execute("stack_push(0, 1)", {"V0": 0.0}, remember_stack=True)
     _, stack = FloatMathNode.execute("stack_push(0, 1)", {"V0": 0.0}, remember_stack=True)

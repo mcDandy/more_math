@@ -8,14 +8,12 @@ from .helper_functions import (
     make_zero_like,
     as_tensor,
     get_v_variable,
-    get_f_variable,
+    set_f_variables,
     LazyVariableDict,
 )
 from comfy_api.latest import io
 import comfy.sampler_helpers
 import comfy.model_patcher
-import comfy.utils
-import comfy.hooks
 import comfy.samplers
 from .Stack import MrmthStack
 from .ParseTree import MrmthParseTree
@@ -217,14 +215,7 @@ class MathGuider:
             variables["Vcnt"] = make_lazy_var(lazy_v_cnt)
             variables["V_count"] = variables["Vcnt"]
 
-        for k, v in self.F.items():
-            variables[k] = v if v is not None else 0.0
-
-        f_stacked, f_cnt = get_f_variable(self.F)
-        if f_stacked is not None:
-             variables["F"] = f_stacked
-             variables["Fcnt"] = float(f_cnt)
-             variables["F_count"] = float(f_cnt)
+        set_f_variables(variables, self.F)
 
         variables.update(generate_dim_variables(eval_samples))
         return eval_samples,variables

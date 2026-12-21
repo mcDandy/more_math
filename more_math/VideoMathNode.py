@@ -1,4 +1,4 @@
-from .helper_functions import generate_dim_variables, parse_expr, getIndexTensorAlongDim, as_tensor, normalize_to_common_shape, make_zero_like, get_v_variable, get_f_variable, checkLazyNew, LazyVariableDict, get_tensor_device, move_to_device
+from .helper_functions import generate_dim_variables, parse_expr, getIndexTensorAlongDim, as_tensor, normalize_to_common_shape, make_zero_like, get_v_variable, set_f_variables, checkLazyNew, LazyVariableDict, get_tensor_device, move_to_device
 from .Parser.UnifiedMathVisitor import UnifiedMathVisitor
 from comfy_api.latest import io, InputImpl, Types
 from .Stack import MrmthStack
@@ -178,14 +178,7 @@ class VideoMathNode(io.ComfyNode):
         variables["Vcnt"] = lazy_v_count
         variables["V_count"] = lazy_v_count
 
-        f_stacked, f_cnt = get_f_variable(F)
-        if f_stacked is not None:
-             variables["F"] = f_stacked
-             variables["Fcnt"] = float(f_cnt)
-             variables["F_count"] = float(f_cnt)
-
-        for k, val in F.items():
-            variables[k] = val if val is not None else 0.0
+        set_f_variables(variables, F)
 
         tree = None
         if isinstance(Expression,str):
@@ -260,14 +253,7 @@ class VideoMathNode(io.ComfyNode):
         variables["Vcnt"] = lazy_v_count
         variables["V_count"] = lazy_v_count
 
-        f_stacked, f_cnt = get_f_variable(F)
-        if f_stacked is not None:
-             variables["F"] = f_stacked
-             variables["Fcnt"] = float(f_cnt)
-             variables["F_count"] = float(f_cnt)
-
-        for k, val in F.items():
-            variables[k] = val if val is not None else 0.0
+        set_f_variables(variables, F)
 
         tree_pi = None
         if isinstance(Expression_pi,str):

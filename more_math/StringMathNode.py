@@ -1,7 +1,7 @@
 from .helper_functions import (
     parse_expr,
-    get_v_variable,
-    get_f_variable,
+    set_v_variables,
+    set_f_variables,
     checkLazyNew
 )
 from .Parser.UnifiedMathVisitor import UnifiedMathVisitor
@@ -69,20 +69,8 @@ class StringMathNode(io.ComfyNode):
             "z": F.get("F3", 0.0) if F.get("F3") is not None else 0.0
         }
 
-        v_stacked, v_cnt = get_v_variable(V)
-        if v_stacked is not None:
-             variables["V"] = v_stacked
-             variables["Vcnt"] = float(v_cnt)
-             variables["V_count"] = float(v_cnt)
-
-        f_stacked, f_cnt = get_f_variable(F)
-        if f_stacked is not None:
-             variables["F"] = f_stacked
-             variables["Fcnt"] = float(f_cnt)
-             variables["F_count"] = float(f_cnt)
-
-        for k, val in F.items():
-            variables[k] = val if val is not None else 0.0
+        set_v_variables(variables, V)
+        set_f_variables(variables, F)
         for k, val in V.items():
             variables[k] = val if val is not None else ""
 

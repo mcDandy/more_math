@@ -7,8 +7,8 @@ from .helper_functions import (
     as_tensor,
     normalize_to_common_shape,
     make_zero_like,
-    get_v_variable,
-    get_f_variable,
+    set_v_variables,
+    set_f_variables,
     checkLazyNew,
     get_tensor_device,
     move_to_device,
@@ -214,20 +214,8 @@ class LatentMathNode(io.ComfyNode):
         # Add all dynamic inputs
         variables.update(V_norm_samples)
 
-        v_stacked, v_cnt = get_v_variable(V_norm_samples)
-        if v_stacked is not None:
-             variables["V"] = v_stacked
-             variables["Vcnt"] = float(v_cnt)
-             variables["V_count"] = float(v_cnt)
-
-        f_stacked, f_cnt = get_f_variable(F)
-        if f_stacked is not None:
-             variables["F"] = f_stacked
-             variables["Fcnt"] = float(f_cnt)
-             variables["F_count"] = float(f_cnt)
-
-        for k, v in F.items():
-            variables[k] = v if v is not None else 0.0
+        set_v_variables(variables, V_norm_samples)
+        set_f_variables(variables, F)
 
         visitor = UnifiedMathVisitor(variables, ae.shape,ae.device,state_storage=stack)
         raw_result = visitor.visit(tree)

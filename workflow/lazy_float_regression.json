@@ -1,0 +1,305 @@
+{
+  "id": "more-math-test",
+  "revision": 0,
+  "last_node_id": 6,
+  "last_link_id": 4,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "mrmth_IntToFloat",
+      "pos": [
+        0,
+        40
+      ],
+      "size": [
+        220,
+        60
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "FLOAT",
+          "type": "FLOAT",
+          "links": [
+            1
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "mrmth_IntToFloat",
+        "cnr_id": "more_math"
+      },
+      "widgets_values": [
+        1024
+      ]
+    },
+    {
+      "id": 2,
+      "type": "mrmth_ag_FloatMathNode",
+      "pos": [
+        300,
+        40
+      ],
+      "size": [
+        300,
+        150
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "V.V0",
+          "type": "FLOAT",
+          "link": 1,
+          "label": "V0"
+        },
+        {
+          "name": "stack",
+          "type": "STACK",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "FLOAT",
+          "type": "FLOAT",
+          "links": [
+            2
+          ]
+        },
+        {
+          "name": "STACK",
+          "type": "STACK",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "mrmth_ag_FloatMathNode",
+        "cnr_id": "more_math"
+      },
+      "widgets_values": [
+        "V0",
+        false
+      ],
+      "widgets_values_named": {
+        "FloatFunc": "V0",
+        "remember_stack": false
+      }
+    },
+    {
+      "id": 3,
+      "type": "EmptyImage",
+      "pos": [
+        0,
+        320
+      ],
+      "size": [
+        315,
+        120
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "EmptyImage"
+      },
+      "widgets_values": [
+        16,
+        16,
+        1,
+        0
+      ]
+    },
+    {
+      "id": 4,
+      "type": "mrmth_ag_ImageMathNode",
+      "pos": [
+        680,
+        80
+      ],
+      "size": [
+        340,
+        250
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "V.V0",
+          "type": "IMAGE",
+          "link": 3,
+          "label": "V0"
+        },
+        {
+          "name": "F.F0",
+          "type": "FLOAT",
+          "link": 2,
+          "label": "F0",
+          "shape": 7
+        },
+        {
+          "name": "stack",
+          "type": "STACK",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            4
+          ]
+        },
+        {
+          "name": "STACK",
+          "type": "STACK",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "mrmth_ag_ImageMathNode",
+        "cnr_id": "more_math"
+      },
+      "widgets_values": [
+        "V0+F0",
+        "error",
+        0,
+        false,
+        true
+      ],
+      "widgets_values_named": {
+        "Expression": "V0+F0",
+        "length_mismatch": "error",
+        "batching": 0,
+        "remember_stack": false,
+        "use_compute_device": true
+      }
+    },
+    {
+      "id": 5,
+      "type": "PreviewImage",
+      "pos": [
+        1100,
+        80
+      ],
+      "size": [
+        280,
+        300
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      }
+    },
+    {
+      "id": 6,
+      "type": "Note",
+      "pos": [
+        0,
+        520
+      ],
+      "size": [
+        570,
+        160
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note",
+        "text": "More Math lazy float regression"
+      },
+      "widgets_values": [
+        "Model-free check: queue this workflow and confirm the preview is solid white. The 1024 value travels through Int -> Float and Float math, then lazy F0 on Image math. If F0 is missing and defaults to 0, the preview stays black."
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "FLOAT"
+    ],
+    [
+      2,
+      2,
+      0,
+      4,
+      1,
+      "FLOAT"
+    ],
+    [
+      3,
+      3,
+      0,
+      4,
+      0,
+      "IMAGE"
+    ],
+    [
+      4,
+      4,
+      0,
+      5,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.8,
+      "offset": [
+        -100,
+        -100
+      ]
+    },
+    "frontendVersion": "1.51.9",
+    "workflowRendererVersion": "Vue-corrected",
+    "VHS_latentpreview": false,
+    "VHS_latentpreviewrate": 0,
+    "VHS_MetadataImage": true,
+    "VHS_KeepIntermediate": true
+  },
+  "version": 0.4
+}

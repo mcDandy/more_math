@@ -5,8 +5,8 @@ from .helper_functions import (
     as_tensor,
     normalize_to_common_shape,
     make_zero_like,
-    get_v_variable,
-    get_f_variable,
+    set_v_variables,
+    set_f_variables,
     checkLazyNew,
     get_tensor_device,
     move_to_device,
@@ -135,20 +135,8 @@ class AudioMathNode(io.ComfyNode):
             "batch_count": float(a_w.shape[0]),
         } | generate_dim_variables(a_w) | V_norm_waveforms | sample_rates
 
-        v_stacked, v_cnt = get_v_variable(V_norm_waveforms)
-        if v_stacked is not None:
-             variables["V"] = v_stacked
-             variables["Vcnt"] = float(v_cnt)
-             variables["V_count"] = float(v_cnt)
-
-        f_stacked, f_cnt = get_f_variable(F)
-        if f_stacked is not None:
-             variables["F"] = f_stacked
-             variables["Fcnt"] = float(f_cnt)
-             variables["F_count"] = float(f_cnt)
-
-        for k, val in F.items():
-            variables[k] = val if val is not None else 0.0
+        set_v_variables(variables, V_norm_waveforms)
+        set_f_variables(variables, F)
 
         tree = None
         if isinstance(Expression,str):

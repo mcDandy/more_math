@@ -1,4 +1,4 @@
-from .helper_functions import generate_dim_variables,parse_expr, getIndexTensorAlongDim, as_tensor, normalize_to_common_shape,make_zero_like, get_v_variable, get_f_variable, checkLazyNew
+from .helper_functions import generate_dim_variables,parse_expr, getIndexTensorAlongDim, as_tensor, normalize_to_common_shape,make_zero_like, set_v_variables, set_f_variables, checkLazyNew
 from .Parser.UnifiedMathVisitor import UnifiedMathVisitor
 from comfy_api.latest import io
 import torch
@@ -108,23 +108,11 @@ class MaskMathNode(io.ComfyNode):
             "batch_count": float(ae.shape[0]),
         } | generate_dim_variables(ae)
 
-        v_stacked, v_cnt = get_v_variable(V_norm)
-        if v_stacked is not None:
-             variables["V"] = v_stacked
-             variables["Vcnt"] = float(v_cnt)
-             variables["V_count"] = float(v_cnt)
-
-        f_stacked, f_cnt = get_f_variable(F)
-        if f_stacked is not None:
-             variables["F"] = f_stacked
-             variables["Fcnt"] = float(f_cnt)
-             variables["F_count"] = float(f_cnt)
+        set_v_variables(variables, V_norm)
+        set_f_variables(variables, F)
 
         # Add all dynamic inputs
         variables.update(V_norm)
-
-        for k, val in F.items():
-            variables[k] = val if val is not None else 0.0
 
         tree = None
         if isinstance(Expression,str):

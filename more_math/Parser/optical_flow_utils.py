@@ -3,7 +3,6 @@ import torch
 import torch.nn.functional as F
 from torchvision.models.optical_flow import raft_large, Raft_Large_Weights
 from torchvision.utils import flow_to_image as torchvision_flow_to_image
-import numpy as np
 import folder_paths
 import comfy.utils
 import comfy.model_management
@@ -83,15 +82,8 @@ def preprocess_image(img, device):
     elif img.shape[1] > 3:
         img = img[:, :3, :, :]
 
-    # Scale to [0, 255] as RAFT transforms usually expect this
-    img = img * 255.0
-
-    # The transform expects [0, 255] and returns normalized [-1, 1]
-    # It takes (img1, img2) but we can use it for one or just follow its logic
-    # Actually, let's just follow the logic: 2 * (img / 255.0) - 1.0
-    # Wait, if I do that, it's just 2 * img_01 - 1.0.
-
-    return (2.0 * (img / 255.0) - 1.0).to(device)
+    # RAFT's transform expects [0, 255] and returns values normalized to [-1, 1]
+    return (2.0 * img - 1.0).to(device)
 
 def get_optical_flow(img1, img2, tiling_size=0, iterations=12, multi_scale=False):
     """
@@ -148,8 +140,6 @@ def get_optical_flow(img1, img2, tiling_size=0, iterations=12, multi_scale=False
                 global_flow = F.interpolate(global_flow, size=(h_new, w_new), mode='bilinear', align_corners=False)
                 global_flow[:, 0] *= float(w_new) / g_w
                 global_flow[:, 1] *= float(h_new) / g_h
-
-                # print(f"DEBUG: Global flow at center: {global_flow[0, :, h_new//2, w_new//2]}")
 
                 # 2. Warp img2 using global flow
                 p2_warped = warp(p2, global_flow)
@@ -266,10 +256,7 @@ def _tiled_flow(model, img1, img2, tiling_size, iterations):
     device = img1.device
 
     # Enforce minimum tile size for RAFT
-    if tiling_size < 256:
-        # If user provided a very small value, maybe they meant fraction? 
-        # But for ComfyUI, we'll just enforce a safe minimum.
-        tiling_size = max(256, tiling_size)
+    tiling_size = max(256, tiling_size)
 
     # Ensure tiling_size is divisible by 8
     tiling_size = (tiling_size // 8) * 8

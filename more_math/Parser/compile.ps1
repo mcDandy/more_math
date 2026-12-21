@@ -567,8 +567,7 @@ function Write-PySymbols {
         [string]$Path,
         [string[]]$Keywords,
         [string[]]$Constants,
-        [string[]]$Functions,
-        [System.Collections.Specialized.OrderedDictionary]$FunctionMeta
+        [string[]]$Functions
     )
 
     $sb = New-Object System.Text.StringBuilder
@@ -582,20 +581,12 @@ function Write-PySymbols {
     [void]$sb.AppendLine('INBUILT_FUNCTIONS = {')
     [void]$sb.AppendLine(($Functions | ForEach-Object { ConvertTo-PyString $_ }) -join ', ')
     [void]$sb.AppendLine('}')
-    [void]$sb.AppendLine()
-    [void]$sb.AppendLine('INBUILT_FUNCTION_META = {')
-    foreach ($name in @($FunctionMeta.psbase.Keys)) {
-        $meta = $FunctionMeta[$name]
-        $maxArgsPy = if ($null -eq $meta.MaxArgs) { 'None' } else { $meta.MaxArgs }
-        [void]$sb.AppendLine("    $(ConvertTo-PyString $name): {'min_args': $($meta.MinArgs), 'max_args': $maxArgsPy, 'signature': $(ConvertTo-PyString $meta.Signature), 'forms': $(ConvertTo-PyForms $meta.Forms), 'description': $(ConvertTo-PyString $meta.Description), 'details': $(ConvertTo-PyString $meta.Details), 'params': $(ConvertTo-PyDict $meta.Params), 'aliases': $(ConvertTo-PyList $meta.Aliases)},")
-    }
-    [void]$sb.AppendLine('}')
 
     Set-Utf8NoBom -Path $Path -Content $sb.ToString()
 }
 
 Write-Host "[symbols] Writing $PySymbolsPath"
-Write-PySymbols -Path $PySymbolsPath -Keywords $KEYWORDS -Constants $CONSTANTS -Functions $FUNCTIONS -FunctionMeta $FUNCTION_META
+Write-PySymbols -Path $PySymbolsPath -Keywords $KEYWORDS -Constants $CONSTANTS -Functions $FUNCTIONS
 
 Write-Host "[symbols] Writing $JsSymbolsPath"
 Write-JsSymbols -Path $JsSymbolsPath -Keywords $KEYWORDS -Constants $CONSTANTS -Functions $FUNCTIONS -FunctionMeta $FUNCTION_META

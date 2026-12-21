@@ -464,16 +464,16 @@ class UnifiedMathVisitor(MathExprVisitor):
     def _decode_string_literal(self, text):
         return text[1:-1].replace('\\n', '\n').replace('\\t', '\t').replace('\\r', '\r').replace('\\\\', '\\').replace('\\"', '"').replace("\\'", "'")
 
-    def _promote_to_tensor(self, val,brodcast=False):
+    def _promote_to_tensor(self, val):
         if self._is_tensor(val):
             return val.contiguous()
         if self._is_list(val):
             return torch.tensor(val, device=self.device)
-        if brodcast:
-            t = list(self.shape)
-            t[0]=1
-            return torch.full(t,val,device=self.device)
         return torch.tensor(val, device=self.device)
+
+    def _cat_promoted(self, results):
+        results = [self._promote_to_tensor(r) if not self._is_tensor(r) else r for r in results]
+        return torch.cat([r.unsqueeze(0) if r.ndim == 0 else r for r in results], dim=0)
 
     def _apply_binary_operation(self, a, b, torch_op, scalar_op):
         float8_dtypes = _FLOAT8_DTYPES
@@ -538,21 +538,16 @@ class UnifiedMathVisitor(MathExprVisitor):
                 if a.shape[0] == len(b):
                     A = torch.split(a, 1)
                     results = [self._bin_op(x, y, torch_op, scalar_op, ctx) for x, y in zip(A, b)]
-                    # Ensure all results are tensors
-                    results = [self._promote_to_tensor(r) if not self._is_tensor(r) else r for r in results]
-                    return torch.cat([r.unsqueeze(0) if r.ndim == 0 else r for r in results], dim=0)
+                    return self._cat_promoted(results)
                 results = [self._bin_op(a, x, torch_op, scalar_op, ctx) for x in b]
-                results = [self._promote_to_tensor(r) if not self._is_tensor(r) else r for r in results]
-                return torch.cat([r.unsqueeze(0) if r.ndim == 0 else r for r in results], dim=0)
+                return self._cat_promoted(results)
             if self._is_list(a) and self._is_tensor(b):
                 if b.shape[0] == len(a):
                     B = torch.split(b, 1)
                     results = [self._bin_op(x, y, torch_op, scalar_op, ctx) for x, y in zip(a, B)]
-                    results = [self._promote_to_tensor(r) if not self._is_tensor(r) else r for r in results]
-                    return torch.cat([r.unsqueeze(0) if r.ndim == 0 else r for r in results], dim=0)
+                    return self._cat_promoted(results)
                 results = [self._bin_op(x, b, torch_op, scalar_op, ctx) for x in a]
-                results = [self._promote_to_tensor(r) if not self._is_tensor(r) else r for r in results]
-                return torch.cat([r.unsqueeze(0) if r.ndim == 0 else r for r in results], dim=0)
+                return self._cat_promoted(results)
 
             if self._is_list(a) and not self._is_tensor(b):
                 if self._is_list(b):
@@ -4791,20 +4786,16 @@ class UnifiedMathVisitor(MathExprVisitor):
             if a.shape[0] == len(b):
                 A = torch.split(a, 1)
                 results = [self._bitwise_op(x, y, torch_op, scalar_op,ctx) for x, y in zip(A, b)]
-                results = [self._promote_to_tensor(r) if not self._is_tensor(r) else r for r in results]
-                return torch.cat([r.unsqueeze(0) if r.ndim == 0 else r for r in results], dim=0)
+                return self._cat_promoted(results)
             results = [self._bitwise_op(a, x, torch_op, scalar_op,ctx) for x in b]
-            results = [self._promote_to_tensor(r) if not self._is_tensor(r) else r for r in results]
-            return torch.cat([r.unsqueeze(0) if r.ndim == 0 else r for r in results], dim=0)
+            return self._cat_promoted(results)
         if self._is_list(a) and self._is_tensor(b):
             if b.shape[0] == len(a):
                 B = torch.split(b, 1)
                 results = [self._bitwise_op(x, y, torch_op, scalar_op,ctx) for x, y in zip(a, B)]
-                results = [self._promote_to_tensor(r) if not self._is_tensor(r) else r for r in results]
-                return torch.cat([r.unsqueeze(0) if r.ndim == 0 else r for r in results], dim=0)
+                return self._cat_promoted(results)
             results = [self._bitwise_op(x, b, torch_op, scalar_op,ctx) for x in a]
-            results = [self._promote_to_tensor(r) if not self._is_tensor(r) else r for r in results]
-            return torch.cat([r.unsqueeze(0) if r.ndim == 0 else r for r in results], dim=0)
+            return self._cat_promoted(results)
 
         # Handle list-list and list-scalar combinations
         if self._is_list(a) and not self._is_tensor(b):

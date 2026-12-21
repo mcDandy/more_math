@@ -15,6 +15,10 @@ MathExprLexer, MathExprParser, _ = get_antlr_modules()
 import re
 
 
+# Single-letter names kept working for workflows written before the Autogrow inputs existed.
+LEGACY_ALIASES = {"a": "V0", "b": "V1", "c": "V2", "d": "V3", "w": "F0", "x": "F1", "y": "F2", "z": "F3"}
+
+
 class LazyVariableDict(dict):
     def __getitem__(self, key):
         val = super().__getitem__(key)
@@ -45,6 +49,14 @@ class LazyVariableDict(dict):
     def __ior__(self, other):
         self.update(other)
         return self
+
+
+def make_lazy(value_fn):
+    """Wrap a zero-argument callable so LazyVariableDict resolves it only when the variable is read."""
+    def lazy_eval():
+        return value_fn()
+    lazy_eval.is_lazy_var = True
+    return lazy_eval
 
 
 class ThrowingErrorListener(ErrorListener):
@@ -347,6 +359,43 @@ def get_f_variable(f_dict):
         return None, 0
     return torch.tensor(ordered_values), len(ordered_values)
 
+def set_v_variables(variables, v_dict):
+    """Add the V list variable and its count to the expression variables."""
+    v_stacked, v_cnt = get_v_variable(v_dict)
+    variables["V"] = v_stacked
+    variables["Vcnt"] = float(v_cnt)
+    variables["V_count"] = float(v_cnt)
+
+def set_f_variables(variables, f_dict):
+    """Add the F0..Fn inputs, the stacked F list variable, and its count to the expression variables."""
+    for name, value in f_dict.items():
+        variables[name] = value if value is not None else 0.0
+    f_stacked, f_cnt = get_f_variable(f_dict)
+    if f_stacked is not None:
+        variables["F"] = f_stacked
+        variables["Fcnt"] = float(f_cnt)
+        variables["F_count"] = float(f_cnt)
+
+def first_input(V, kind):
+    """Return the first provided input, raising the node's usual error when none is connected."""
+    for value in V.values():
+        if value is not None:
+            return value
+    raise ValueError(f"At least one input {kind} is required.")
+
+def lazy_v_variables(variables):
+    """Lazy V / V_count pair that resolves the V inputs of `variables` on first read."""
+    cache = [None]
+
+    def resolve():
+        if cache[0] is None:
+            cache[0] = get_v_variable(variables)
+        return cache[0]
+
+    lazy_v_stack = make_lazy(lambda: resolve()[0])
+    lazy_v_count = make_lazy(lambda: float(resolve()[1]))
+    return lazy_v_stack, lazy_v_count
+
 def _collect_vars_from_node( node, needed_vars, assigned_vars, shadowed_vars):
     """Recursively collect variable reads from an AST node"""
     if node is None:
@@ -395,10 +444,6 @@ def checkLazyNew(Expression, V, F, original_input_keys=False):
         tree = Expression
         parser = tree.parser
 
-    # Support aliases
-    aliases = {"a": "V0", "b": "V1", "c": "V2", "d": "V3",
-               "w": "F0", "x": "F1", "y": "F2", "z": "F3"}
-
     assigned_vars = set()
     needed_vars = set()
 
@@ -433,7 +478,7 @@ def checkLazyNew(Expression, V, F, original_input_keys=False):
     # Normalize variable names through aliases
     needed = set()
     for var in needed_vars:
-        norm = aliases.get(var, var)
+        norm = LEGACY_ALIASES.get(var, var)
         if var == "V":
             needed.update(group_inputs(V).keys())
         if var == "F":
@@ -448,7 +493,7 @@ def checkLazyNew(Expression, V, F, original_input_keys=False):
             # Delta references like V0_d or the aliased a_d still require
             # their underlying model, even when the bare name is never
             # referenced elsewhere in the expression.
-            delta_base = aliases.get(norm[:-2], norm[:-2])
+            delta_base = LEGACY_ALIASES.get(norm[:-2], norm[:-2])
             if re.fullmatch(r"[VF][0-9]+", delta_base):
                 needed.add(delta_base)
 
@@ -461,3 +506,40 @@ def checkLazyNew(Expression, V, F, original_input_keys=False):
         needed = {input_keys.get(name, name) for name in needed}
 
     return needed
+
+
+def needed_input_names(Expression, V, F, needs_v0=False):
+    """The V input names an expression reads, or every connected input when it reads none.
+
+    Dict mode also always needs V0, which supplies the output key structure.
+    """
+    needed_vars = checkLazyNew(Expression, V, F)
+    names = [name for name in V if name in needed_vars]
+    if needs_v0 and "V0" in V and "V0" not in names:
+        names.append("V0")
+    if not names:
+        names = [name for name, value in V.items() if value is not None]
+    return names
+
+
+def union_keys(sources):
+    """Keys of every source mapping, in first-seen order."""
+    keys = []
+    seen = set()
+    for source in sources:
+        for key in source:
+            if key not in seen:
+                seen.add(key)
+                keys.append(key)
+    return keys
+
+
+def const_f_variables(F, mapping):
+    """Pre-computed F values, their legacy aliases, and the alias pairs to fill in per key."""
+    const_f_vars = {k: val if val is not None else 0.0 for k, val in F.items()}
+    const_f_alias_vars = {
+        alias: (F[target] if F[target] is not None else 0.0)
+        for alias, target in mapping.items()
+        if target in F
+    }
+    return const_f_vars, const_f_alias_vars, tuple(mapping.items())

@@ -274,6 +274,62 @@ def test_model_math_3_way_merge():
     assert torch.allclose(patches["w"][0], torch.tensor([5.0]))
 
 
+def test_model_math_length_mismatch_pad():
+    a = MockModelPatcher({"layer1.weight": torch.tensor([1.0, 1.0]), "layer2.weight": torch.tensor([2.0, 2.0])})
+    b = MockModelPatcher({"layer1.weight": torch.tensor([1.0, 1.0])})
+
+    patches = ModelMathNode.execute(Expression="V0 + V1", V={"V0": a, "V1": b}, F={}, use_compute_device=False)[0].patches
+
+    # layer2.weight is missing from b and zero-filled, so the merge leaves it unchanged
+    assert "layer2.weight" not in patches
+    assert torch.allclose(patches["layer1.weight"][0], torch.tensor([1.0, 1.0]))
+
+
+def test_model_math_length_mismatch_error():
+    import pytest
+    a = MockModelPatcher({"layer1.weight": torch.tensor([1.0]), "layer2.weight": torch.tensor([2.0])})
+    b = MockModelPatcher({"layer1.weight": torch.tensor([1.0])})
+
+    with pytest.raises(ValueError, match=r"V1 is missing 1 of 2 layers: layer2.weight"):
+        ModelMathNode.execute(Expression="V0 + V1", V={"V0": a, "V1": b}, F={}, use_compute_device=False, length_mismatch="error")
+
+    with pytest.raises(ValueError, match=r"V1 is missing 1 of 2 layers: layer2.weight"):
+        ModelMathNode.execute(Expression="V0 + V1", V={"V0": a, "V1": b}, F={}, use_compute_device=False, length_mismatch="error", dict_mode=True)
+
+    # An unreferenced input with extra layers does not trip the check
+    c = MockModelPatcher({"layer1.weight": torch.tensor([1.0]), "extra.weight": torch.tensor([3.0])})
+    matched = MockModelPatcher({"layer1.weight": torch.tensor([1.0]), "layer2.weight": torch.tensor([2.0])})
+    patches = ModelMathNode.execute(Expression="V0 + V1 - V0", V={"V0": a, "V1": matched, "V2": c}, F={}, use_compute_device=False, length_mismatch="error")[0].patches
+    assert patches == {}
+
+
+def test_model_math_length_mismatch_tile():
+    a = MockModelPatcher({"layer1.weight": torch.tensor([1.0, 1.0]), "layer2.weight": torch.tensor([2.0, 2.0])})
+    b = MockModelPatcher({"layer1.weight": torch.tensor([1.0, 1.0])})
+
+    patches = ModelMathNode.execute(Expression="V0 + V1", V={"V0": a, "V1": b}, F={}, use_compute_device=False, length_mismatch="tile")[0].patches
+
+    # b has a single layer, so it is repeated to cover the union instead of being zero-filled
+    assert torch.allclose(patches["layer2.weight"][0], torch.tensor([1.0, 1.0]))
+
+    dict_patches = ModelMathNode.execute(Expression="V0 + V1", V={"V0": a, "V1": b}, F={}, use_compute_device=False, length_mismatch="tile", dict_mode=True)[0].patches
+    assert torch.allclose(dict_patches["layer2.weight"][0], torch.tensor([1.0, 1.0]))
+
+
+def test_model_math_length_mismatch_do_nothing():
+    a = MockModelPatcher({"layer1.weight": torch.tensor([1.0, 1.0])})
+    b = MockModelPatcher({"layer1.weight": torch.tensor([1.0, 1.0]), "extra.weight": torch.tensor([5.0, 5.0])})
+
+    patches = ModelMathNode.execute(Expression="V0 + V1", V={"V0": a, "V1": b}, F={}, use_compute_device=False)[0].patches
+    assert torch.allclose(patches["extra.weight"][0], torch.tensor([5.0, 5.0]))
+
+    patches = ModelMathNode.execute(Expression="V0 + V1", V={"V0": a, "V1": b}, F={}, use_compute_device=False, length_mismatch="do nothing")[0].patches
+    assert "extra.weight" not in patches
+
+    patches = ModelMathNode.execute(Expression="V0 + V1", V={"V0": a, "V1": b}, F={}, use_compute_device=False, length_mismatch="do nothing", dict_mode=True)[0].patches
+    assert "extra.weight" not in patches
+
+
 if __name__ == "__main__":
     test_model_math_simple_add()
     test_model_math_zero_default()
@@ -284,4 +340,8 @@ if __name__ == "__main__":
     test_model_math_disjoint_keys()
     test_model_math_weighted_merge()
     test_model_math_3_way_merge()
+    test_model_math_length_mismatch_pad()
+    test_model_math_length_mismatch_error()
+    test_model_math_length_mismatch_tile()
+    test_model_math_length_mismatch_do_nothing()
     print("All ModelMathNode tests passed!")

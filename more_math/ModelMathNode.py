@@ -1,11 +1,10 @@
 from inspect import cleandoc
 from comfy_api.latest import io
-from .helper_functions import checkLazyNew
+from .helper_functions import checkLazyNew, first_input
 from .Stack import MrmthStack
 from .ParseTree import MrmthParseTree
 import copy
-import comfy.utils
-from .modelLikeCommon import calculate_patches_autogrow, calculate_patches_dict_mode
+from .modelLikeCommon import calculate_model_patches
 
 
 class ModelMathNode(io.ComfyNode):
@@ -30,10 +29,10 @@ class ModelMathNode(io.ComfyNode):
                 ),
                 io.Combo.Input(
                     id="length_mismatch",
-                    options=["do nothing","error","tile", "pad"],
+                    options=["do nothing", "error", "tile", "pad"],
                     display_name="on size mismatch",
-                    default="error",
-                    tooltip="How to handle mismatched layer counts."
+                    default="pad",
+                    tooltip="How inputs with different layer counts are aligned: pad merges the union and zero-fills missing layers, do nothing keeps only the first model's layers, tile repeats an input's layers to cover the union, error fails before evaluating."
                 ),
                 io.Boolean.Input(
                     id="dict_mode",
@@ -59,32 +58,16 @@ class ModelMathNode(io.ComfyNode):
     tooltip = cleandoc(__doc__)
 
     @classmethod
-    def check_lazy_status(cls, Expression, V, F, length_mismatch="tile",use_compute_device=True,stack=None,dict_mode=False):
+    def check_lazy_status(cls, Expression, V, F, use_compute_device=True, stack=None, dict_mode=False):
         return list(checkLazyNew(Expression,V,F,original_input_keys=True))
 
     @classmethod
-    def execute(cls, V, F, Expression, length_mismatch="tile",use_compute_device=True,stack=None,dict_mode=False) -> io.NodeOutput:
+    def execute(cls, V, F, Expression, length_mismatch="pad", use_compute_device=True, stack=None, dict_mode=False) -> io.NodeOutput:
         # Determine reference model for cloning
-        a = V.get("V0")
+        a = first_input(V, "model")
         stack = copy.deepcopy(stack) if stack is not None else {}
 
-        if a is None:
-            # Try finding first valid model
-            for m in V.values():
-                if m is not None:
-                     a = m
-                     break
-        if a is None:
-            raise ValueError("At least one input model is required.")
-
-        layer_count = V.get("V0").model.state_dict().__len__() if hasattr(V.get("V0"), "model") and hasattr(V.get("V0").model, "state_dict") else 0
-        pbar = comfy.utils.ProgressBar(layer_count)
-
-
-
-        aliases = {"a": "V0", "b": "V1", "c": "V2", "d": "V3", "w": "F0", "x": "F1", "y": "F2", "z": "F3"}
-        calculate_patches = calculate_patches_dict_mode if dict_mode else calculate_patches_autogrow
-        patches = calculate_patches(Expression, V=V, F=F,pbar=pbar, mapping=aliases,stack=stack,use_compute_device=use_compute_device)
+        patches = calculate_model_patches(Expression, V, F, stack, dict_mode, use_compute_device, length_mismatch)
 
         out_model = a.clone()
         if patches:

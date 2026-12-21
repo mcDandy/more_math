@@ -1,10 +1,10 @@
 from inspect import cleandoc
 from comfy_api.latest import io
 import copy
-from .helper_functions import checkLazyNew
+from .helper_functions import checkLazyNew, first_input
 from .Stack import MrmthStack
 from .ParseTree import MrmthParseTree
-import comfy.utils
+from .modelLikeCommon import calculate_model_patches, patchers_of
 
 class VAEMathNode(io.ComfyNode):
     """
@@ -27,10 +27,10 @@ class VAEMathNode(io.ComfyNode):
                 ),
                 io.Combo.Input(
                     id="length_mismatch",
-                    options=["do nothing","error","tile", "pad"],
+                    options=["do nothing", "error", "tile", "pad"],
                     display_name="on size mismatch",
-                    default="error",
-                    tooltip="How to handle mismatched layer counts."
+                    default="pad",
+                    tooltip="How inputs with different layer counts are aligned: pad merges the union and zero-fills missing layers, do nothing keeps only the first model's layers, tile repeats an input's layers to cover the union, error fails before evaluating."
                 ),
                 io.Boolean.Input(
                     id="dict_mode",
@@ -55,38 +55,18 @@ class VAEMathNode(io.ComfyNode):
     tooltip = cleandoc(__doc__)
 
     @classmethod
-    def check_lazy_status(cls, Expression, V, F, length_mismatch="tile",use_compute_device=True,stack=None,dict_mode=False):
+    def check_lazy_status(cls, Expression, V, F, use_compute_device=True, stack=None, dict_mode=False):
         return list(checkLazyNew(Expression,V,F,original_input_keys=True))
 
     @classmethod
-    def execute(cls, V, F, Expression, length_mismatch="tile",use_compute_device=True,stack=None,dict_mode=False) -> io.NodeOutput:
+    def execute(cls, V, F, Expression, length_mismatch="pad", use_compute_device=True, stack=None, dict_mode=False) -> io.NodeOutput:
         # Determine reference VAE
-        a = V.get("V0")
-        if a is None:
-             for m in V.values():
-                 if m is not None:
-                      a = m
-                      break
-        if a is None:
-             raise ValueError("At least one input VAE is required.")
+        a = first_input(V, "VAE")
         stack = copy.deepcopy(stack) if stack is not None else {}
 
-        # Prepare VAE patchers for calculation
-        # We need to map VAE wrappers to their patchers for `calculate_patches`
-
-        patchers_V = {}
-        for k, v in V.items():
-            if v is not None:
-                patchers_V[k] = v.patcher
-
-        # Calculate patches using the patchers (weights are in patcher.model.state_dict)
-        from .modelLikeCommon import calculate_patches_autogrow, calculate_patches_dict_mode
-        aliases = {"a": "V0", "b": "V1", "c": "V2", "d": "V3", "w": "F0", "x": "F1", "y": "F2", "z": "F3"}
-        ref_patcher = getattr(V.get("V0"), "patcher", None)
-        layer_count = ref_patcher.model.state_dict().__len__() if ref_patcher is not None and hasattr(ref_patcher, "model") and hasattr(ref_patcher.model, "state_dict") else 0
-        pbar = comfy.utils.ProgressBar(layer_count)
-        calculate_patches = calculate_patches_dict_mode if dict_mode else calculate_patches_autogrow
-        patches = calculate_patches(Expression, V=patchers_V, F=F, pbar=pbar, mapping=aliases, stack=stack, use_compute_device=use_compute_device)
+        # Weights live in the patchers, so the calculation runs on those instead of the VAE wrappers
+        patchers_V = patchers_of(V)
+        patches = calculate_model_patches(Expression, patchers_V, F, stack, dict_mode, use_compute_device, length_mismatch)
 
         # VAE does not have a clone method, so we shallow copy and clone the patcher
         out_vae = copy.copy(a)

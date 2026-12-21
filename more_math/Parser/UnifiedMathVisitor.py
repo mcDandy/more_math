@@ -475,6 +475,15 @@ class UnifiedMathVisitor(MathExprVisitor):
         results = [self._promote_to_tensor(r) if not self._is_tensor(r) else r for r in results]
         return torch.cat([r.unsqueeze(0) if r.ndim == 0 else r for r in results], dim=0)
 
+    def _float8_upcast(self, val):
+        # Most linalg and norm kernels have no float8 implementation; compute in float32
+        # and remember the original dtype so the result can be cast back.
+        dtype = val.dtype
+        return (val.to(torch.float32), dtype) if dtype in _FLOAT8_DTYPES else (val, None)
+
+    def _float8_restore(self, result, dtype):
+        return result.to(dtype) if dtype is not None else result
+
     def _apply_binary_operation(self, a, b, torch_op, scalar_op):
         float8_dtypes = _FLOAT8_DTYPES
         original_dtype = None
@@ -1412,12 +1421,9 @@ class UnifiedMathVisitor(MathExprVisitor):
         if len(ctx.expr()) > 2:
             dims = self._normalize_dims((yield ctx.expr(2)), val.ndim, ctx, "norm dimension")
             dim = tuple(dims)
-        original_dtype = val.dtype
-        if original_dtype in _FLOAT8_DTYPES:
-            val = val.to(torch.float32)
+        val, original_dtype = self._float8_upcast(val)
         result = torch.linalg.vector_norm(val, ord=p, dim=dim)
-        if original_dtype in _FLOAT8_DTYPES:
-            result = result.to(original_dtype)
+        result = self._float8_restore(result, original_dtype)
         return result.item() if result.numel() == 1 else result
 
     def visitNormalizeFunc(self, ctx):
@@ -1429,15 +1435,12 @@ class UnifiedMathVisitor(MathExprVisitor):
         eps = float((yield ctx.expr(3))) if len(ctx.expr()) > 3 else 1e-12
         if eps < 0:
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: normalize eps must be non-negative")
-        original_dtype = val.dtype
-        if original_dtype in _FLOAT8_DTYPES:
-            val = val.to(torch.float32)
+        val, original_dtype = self._float8_upcast(val)
         if val.ndim == 0:
             result = val / torch.linalg.vector_norm(val, ord=p).clamp_min(eps)
         else:
             result = F.normalize(val, p=p, dim=dim, eps=eps)
-        if original_dtype in _FLOAT8_DTYPES:
-            result = result.to(original_dtype)
+        result = self._float8_restore(result, original_dtype)
         return result.tolist() if return_list else result
 
     def visitGroupNormFunc(self, ctx):
@@ -2490,12 +2493,9 @@ class UnifiedMathVisitor(MathExprVisitor):
             dims = tuple(self._normalize_dims((yield ctx.expr(1)), val.ndim, ctx, "logsumexp dimension"))
         elif val.ndim > 0:
             dims = tuple(range(val.ndim))
-        original_dtype = val.dtype
-        if original_dtype in _FLOAT8_DTYPES:
-            val = val.to(torch.float32)
+        val, original_dtype = self._float8_upcast(val)
         result = val if dims is None else torch.logsumexp(val, dim=dims)
-        if original_dtype in _FLOAT8_DTYPES:
-            result = result.to(original_dtype)
+        result = self._float8_restore(result, original_dtype)
         return result.item() if result.numel() == 1 else result
 
     def visitProdFunc(self, ctx):
@@ -2755,22 +2755,16 @@ class UnifiedMathVisitor(MathExprVisitor):
         val = self._promote_to_tensor((yield ctx.expr()))
         if val.ndim < 2 or val.shape[-1] != val.shape[-2]:
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: trace expects square matrices")
-        original_dtype = val.dtype
-        if original_dtype in _FLOAT8_DTYPES:
-            val = val.to(torch.float32)
+        val, original_dtype = self._float8_upcast(val)
         result = torch.diagonal(val, dim1=-2, dim2=-1).sum(dim=-1)
-        if original_dtype in _FLOAT8_DTYPES:
-            result = result.to(original_dtype)
+        result = self._float8_restore(result, original_dtype)
         return result.item() if result.numel() == 1 else result
 
     def visitDetFunc(self, ctx):
         val = self._promote_to_tensor((yield ctx.expr()))
-        original_dtype = val.dtype
-        if original_dtype in _FLOAT8_DTYPES:
-            val = val.to(torch.float32)
+        val, original_dtype = self._float8_upcast(val)
         result = torch.linalg.det(val)
-        if original_dtype in _FLOAT8_DTYPES:
-            result = result.to(original_dtype)
+        result = self._float8_restore(result, original_dtype)
         return result.item() if result.numel() == 1 else result
 
     def visitInvFunc(self, ctx):
@@ -2780,11 +2774,9 @@ class UnifiedMathVisitor(MathExprVisitor):
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: inv expects a matrix or batch of matrices")
         if not pseudo and val.shape[-1] != val.shape[-2]:
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: inv without pseudo requires square matrices")
-        original_dtype = val.dtype
-        if original_dtype in _FLOAT8_DTYPES:
-            val = val.to(torch.float32)
+        val, original_dtype = self._float8_upcast(val)
         result = torch.linalg.pinv(val) if pseudo else torch.linalg.inv(val)
-        return result.to(original_dtype) if original_dtype in _FLOAT8_DTYPES else result
+        return self._float8_restore(result, original_dtype)
 
     def visitSolveFunc(self, ctx):
         a = self._promote_to_tensor((yield ctx.expr(0)))
@@ -4685,15 +4677,7 @@ class UnifiedMathVisitor(MathExprVisitor):
             if a.shape[-1] != 3 or b.shape[-1] != 3:
                 raise ValueError("Cross product requires last dimension size = 3")
 
-            # Float8 handling
-            float8_dtypes = {
-                getattr(torch, "float8_e4m3fn", None),
-                getattr(torch, "float8_e4m3fnuz", None),
-                getattr(torch, "float8_e5m2", None),
-                getattr(torch, "float8_e5m2fnuz", None),
-            }
-            float8_dtypes.discard(None)
-
+            float8_dtypes = _FLOAT8_DTYPES
             out_dtype = a.dtype if a.dtype == b.dtype else None
             a_work = a
             b_work = b

@@ -15,6 +15,8 @@ MathExprLexer, MathExprParser, _ = get_antlr_modules()
 import re
 
 
+STFT_WINDOWS = {"bartlett": torch.bartlett_window, "blackman": torch.blackman_window, "hamming": torch.hamming_window, "hann": torch.hann_window, "kaiser": torch.kaiser_window}
+
 # Single-letter names kept working for workflows written before the Autogrow inputs existed.
 LEGACY_ALIASES = {"a": "V0", "b": "V1", "c": "V2", "d": "V3", "w": "F0", "x": "F1", "y": "F2", "z": "F3"}
 

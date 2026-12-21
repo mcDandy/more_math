@@ -1,7 +1,6 @@
 import torch
 from comfy_api.latest import io
-
-windows = {"bartlett": torch.bartlett_window, "blackman": torch.blackman_window, "hamming": torch.hamming_window, "hann": torch.hann_window, "kaiser": torch.kaiser_window}
+from .helper_functions import STFT_WINDOWS
 
 
 class SpectrogramToAudio(io.ComfyNode):
@@ -22,7 +21,7 @@ class SpectrogramToAudio(io.ComfyNode):
                 io.Int.Input(id="sample_rate", default=44100, min=1, tooltip="Sample rate of the output audio"),
                 io.Int.Input(id="window_length", default=1024, min=16, tooltip="Window length in samples"),
                 io.Int.Input(id="hop_length", default=256, min=1, tooltip="Stride of the window (hop length) in samples"),
-                io.Combo.Input(id="window_type", default="hann", options=list(windows.keys()), tooltip="Type of window function to apply"),
+                io.Combo.Input(id="window_type", default="hann", options=list(STFT_WINDOWS.keys()), tooltip="Type of window function to apply"),
             ],
             outputs=[
                 io.Audio.Output(id="audio", tooltip="Output audio"),
@@ -46,21 +45,16 @@ class SpectrogramToAudio(io.ComfyNode):
 
     @classmethod
     def execute(cls, image, channel_count, sample_rate, window_length, hop_length, window_type):
+        error = cls.validate_inputs(image=image, channel_count=channel_count, window_length=window_length)
+        if error is not True:
+            raise ValueError(error)
         B, H, W, _ = image.shape
-        if channel_count <= 0:
-            raise ValueError("channel_count must be greater than zero.")
-        if H % channel_count != 0:
-            raise ValueError(f"Spectrogram height ({H}) must be divisible by channel_count ({channel_count}).")
         bucket_count = H // channel_count
-        if bucket_count < 2:
-            raise ValueError("Each audio channel must have at least 2 frequency bins.")
         n_fft = (bucket_count - 1) * 2
-        if window_length > n_fft:
-            raise ValueError(f"window_length ({window_length}) must be no greater than the FFT size ({n_fft}).")
         real = image[..., 0].reshape(B * channel_count, bucket_count, W)
         imag = image[..., 2].reshape(B * channel_count, bucket_count, W)
         stft_complex = torch.complex(real, imag)
-        window = windows[window_type](window_length, device=image.device)
+        window = STFT_WINDOWS[window_type](window_length, device=image.device)
         waveform = torch.istft(
             stft_complex,
             n_fft=n_fft,

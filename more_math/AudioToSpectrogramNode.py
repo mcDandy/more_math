@@ -1,7 +1,6 @@
 from comfy_api.latest import io
 import torch
-
-windows = {"bartlett": torch.bartlett_window, "blackman": torch.blackman_window, "hamming": torch.hamming_window, "hann": torch.hann_window, "kaiser": torch.kaiser_window}
+from .helper_functions import STFT_WINDOWS
 
 
 class AudioToSpectrogram(io.ComfyNode):
@@ -24,7 +23,7 @@ class AudioToSpectrogram(io.ComfyNode):
                 io.Int.Input(
                     id="bucket_count", default=513, min=2, max=4096, tooltip="Number of frequency buckets (determines resolution)"
                 ),
-                io.Combo.Input(id="window_type", default="hann", options=list(windows.keys()), tooltip="Type of window function to apply"),
+                io.Combo.Input(id="window_type", default="hann", options=list(STFT_WINDOWS.keys()), tooltip="Type of window function to apply"),
             ],
             outputs=[
                 io.Image.Output(id="image"),
@@ -42,14 +41,15 @@ class AudioToSpectrogram(io.ComfyNode):
 
     @classmethod
     def execute(cls, audio, window_length, hop_length, bucket_count, window_type):
+        error = cls.validate_inputs(window_length=window_length, bucket_count=bucket_count)
+        if error is not True:
+            raise ValueError(error)
         waveform = audio["waveform"]
         sample_rate = audio["sample_rate"]
         B, C, S = waveform.shape
         n_fft = (bucket_count - 1) * 2
-        if window_length > n_fft:
-            raise ValueError(f"window_length ({window_length}) must be no greater than the FFT size ({n_fft}).")
         flat_waveform = waveform.reshape(B * C, S)
-        window = windows[window_type](window_length, device=waveform.device)
+        window = STFT_WINDOWS[window_type](window_length, device=waveform.device)
 
         stft_out = torch.stft(
             flat_waveform,

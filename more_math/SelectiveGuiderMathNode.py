@@ -92,8 +92,6 @@ class SelectiveGuiderMathNode(io.ComfyNode):
             "unet": False,
         }
 
-        debug_hook_events = []
-
         def dbg(msg: str):
             if debug_hooks:
                 logging.warning(f"[SelectiveGuiderMathNode] {msg}")
@@ -842,7 +840,7 @@ class SelectiveGuiderMathNode(io.ComfyNode):
                 patched = register_model_edges(patched, forced_side=None)
             V.model_options = patched
 
-        if hasattr(V, "model_patcher") and V.model_patcher is not None and not getattr(V, "_mrmth_debug_callbacks_added", False):
+        if debug_hooks and hasattr(V, "model_patcher") and V.model_patcher is not None and not getattr(V, "_mrmth_debug_callbacks_added", False):
             def _on_register_all_hook_patches(model_patcher, hooks, target_dict, model_options, registered):
                 reg_len = len(registered) if registered is not None else 0
                 in_len = len(hooks) if hooks is not None else 0
@@ -868,17 +866,7 @@ class SelectiveGuiderMathNode(io.ComfyNode):
             V._mrmth_debug_callbacks_added = True
 
         stack = stack if remember_stack else copy.deepcopy(stack)
-        result = (V, stack)
-
-        # 6) Before return add compact summary:
-
-        if debug_hooks:
-            uniq = sorted(set(debug_hook_events))
-            dbg(f"HOOK SUMMARY total={len(debug_hook_events)} unique={len(uniq)}")
-            for item in uniq:
-                dbg(f"HOOK SUMMARY ITEM {item}")
-
-        return result
+        return (V, stack)
 
 def tensor_shape(x):
     return list(x.shape) if isinstance(x, torch.Tensor) else []

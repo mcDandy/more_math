@@ -149,11 +149,7 @@ class AudioMathNode(io.ComfyNode):
         result = move_to_device(result, original_device)
 
         if batching and batching > 0:
-            res = torch.split(result, batching, dim=0)
-            res_list = []
-            for result_chunk in res:
-                res_list.append({"waveform": result_chunk, "sample_rate": sample_rate})
-            return (res_list, stack)
+            chunks = torch.split(result, batching, dim=0)
         else:
-
-            return ([{"waveform": result, "sample_rate": sample_rate}], stack)
+            chunks = [result]
+        return ([{"waveform": c, "sample_rate": sample_rate} for c in chunks], stack)

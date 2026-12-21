@@ -124,10 +124,6 @@ class MaskMathNode(io.ComfyNode):
         result = as_tensor(result, ae.shape)
 
         if batching and batching > 0:
-            res = torch.split(result, batching, dim=0)
-            res_list = []
-            for result_chunk in res:
-                res_list.append(result_chunk)
-            return (res_list, stack)
+            return (list(torch.split(result, batching, dim=0)), stack)
         else:
             return ([result], stack)

@@ -6903,8 +6903,10 @@ class UnifiedMathVisitor(MathExprVisitor):
         points = points[keep]
         if points.shape[0] < 3:
             return points
-        # keep the densified polyline bounded so smoothing stays cheap for long curves
-        samples_per_segment = min(32, max(8, 65536 // (points.shape[0] - 1)))
+        lengths = lengths[lengths > 0]
+        # sample the spline about once per grid cell of the longest segment, which keeps the
+        # smoothed polyline resolved at the field's own spacing without exploding the cost
+        samples_per_segment = max(2, min(64, int(math.ceil(float(lengths.max())))))
         spline = self._sample_centripetal_catmull_rom(points, samples_per_segment)
         dense_count = spline.shape[0]
         linear = self._resample_by_length(points, dense_count)

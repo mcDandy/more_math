@@ -100,7 +100,7 @@ You can also get the node from comfy manager under the name of More math.
   - vector math is supported,
   - lists can broadcast across tensor operations in many cases,
   - lists can be used for color triples, coordinates, kernel sizes, and permutations.
-- **Length Mismatch Handling**: Math nodes that process batched values expose `length_mismatch`; the default is `error`. `do nothing` leaves input sizes unchanged, `tile` repeats shorter inputs, and `pad` fills missing entries with zeros. Model, CLIP, and VAE nodes also expose the option for layer-count mismatches.
+- **Length Mismatch Handling**: Math nodes that process batched values expose `length_mismatch`; the default is `error`. `do nothing` leaves input sizes unchanged, `tile` repeats shorter inputs, and `pad` fills missing entries with zeros. Model, CLIP, and VAE nodes apply it to layer counts instead, and default to `pad`: `pad` merges the union of all inputs and zero-fills layers an input lacks, `do nothing` keeps only the first model's layers, `tile` repeats an input's own layers to cover the union, and `error` fails before evaluating.
 
 ## Functions
 

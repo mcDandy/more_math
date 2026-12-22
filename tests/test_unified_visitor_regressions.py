@@ -585,6 +585,82 @@ def test_curve_field_smooth_needs_three_points_and_stays_in_range():
         _visit('curve_distance(points, [7, 2], "x")', {"points": corner})
 
 
+def test_curve_tangent_follows_the_nearest_segment():
+    straight = _visit("curve_tangent([[0, 0], [2, 0]], [3, 2])", {})
+    assert straight.shape == (3, 2, 2)
+    assert torch.equal(straight, torch.tensor([[[1.0, 0.0], [1.0, 0.0]]] * 3))
+
+    corner = [[0, 0], [4, 0], [4, 4]]
+    tangent = _visit("curve_tangent(corner, [5, 5])", {"corner": corner})
+    assert torch.equal(tangent[4, 3], torch.tensor([0.0, 1.0]))
+    assert torch.equal(tangent[1, 2], torch.tensor([1.0, 0.0]))
+    assert torch.equal(_visit("curve_tangent([[1, 1]], [2, 2])", {}), torch.zeros(2, 2, 2))
+
+
+def test_polygon_distance_is_negative_inside_and_winding_independent():
+    square = [[2, 2], [10, 2], [10, 10], [2, 10]]
+    field = _visit("polygon_distance(square, [13, 13])", {"square": square})
+    assert field[6, 6] == -4.0
+    assert torch.allclose(field[12, 12], torch.tensor(2.0 * math.sqrt(2)))
+    assert torch.equal(field, _visit("polygon_distance(square, [13, 13])", {"square": square[::-1]}))
+
+    concave = [[2, 2], [10, 2], [10, 6], [6, 6], [6, 10], [2, 10]]
+    notch = _visit("polygon_distance(c, [13, 13])", {"c": concave})
+    assert notch[9, 9] > 0
+    assert notch[3, 9] < 0
+
+
+def test_polygon_distance_smooth_rounds_the_polygon():
+    square = [[2, 2], [10, 2], [10, 10], [2, 10]]
+    straight = _visit("polygon_distance(square, [13, 13])", {"square": square})
+    smoothed = _visit("polygon_distance(square, [13, 13], 1)", {"square": square})
+    assert not torch.equal(smoothed, straight)
+    assert (smoothed < 0).sum() < (straight < 0).sum()
+
+
+def test_polygon_distance_needs_a_plane():
+    with pytest.raises(ValueError, match="polygon_distance needs a rank-2 shape"):
+        _visit("polygon_distance([[0, 0, 0], [1, 0, 0]], [4, 4, 4])", {})
+
+
+def test_curve_nearest_returns_points_on_the_polyline():
+    result = _visit("curve_nearest([[0, 0], [2, 0]], q)", {"q": [[1, 1], [5, 3], [-3, 2]]})
+    assert torch.equal(result, torch.tensor([[1.0, 0.0], [2.0, 0.0], [0.0, 0.0]]))
+
+    path = [[0, 0], [4, 0], [4, 4]]
+    queries = torch.stack((torch.arange(9).repeat_interleave(7), torch.arange(7).repeat(9)), dim=1).float()
+    nearest = _visit("curve_nearest(p, q)", {"p": path, "q": queries})
+    distance = torch.linalg.vector_norm(nearest - queries, dim=1).reshape(9, 7)
+    assert torch.allclose(distance, _visit("curve_distance(p, [9, 7])", {"p": path}), atol=1e-4)
+
+
+def test_curve_nearest_rejects_mismatched_or_complex_queries():
+    with pytest.raises(ValueError, match="curve_nearest points must have shape"):
+        _visit("curve_nearest([[0, 0]], q)", {"q": [[0, 0, 0]]})
+    with pytest.raises(ValueError, match="curve_nearest query must be a real"):
+        _visit("curve_nearest([[0, 0]], q)", {"q": torch.zeros(2, 2, dtype=torch.complex64)})
+
+
+def test_catmull_rom_interpolates_its_points():
+    result = _visit("catmull_rom([[0, 0], [1, 2], [2, 0]], [0, 0.5, 1])", {})
+    assert torch.equal(result, torch.tensor([[0.0, 0.0], [1.0, 2.0], [2.0, 0.0]]))
+
+    batched = _visit("catmull_rom(p, t)", {"p": [[0, 0], [1, 2], [2, 0]], "t": torch.tensor([[0.1, 0.4], [0.7, 1.0]])})
+    assert batched.shape == (2, 2, 2)
+    assert torch.allclose(_visit("catmull_rom([[0, 0], [1, 2], [2, 0]], -0.5)", {}), torch.tensor([-1.0, 2.0]), atol=1e-4)
+
+    with pytest.raises(ValueError, match="catmull_rom points must have shape"):
+        _visit("catmull_rom([[0, 0]], 0.5)", {})
+
+
+def test_catmull_rom_follows_the_spline_resample_curve_smooths_to():
+    path = [[0, 0], [4, 1], [6, 5], [2, 7], [-1, 4]]
+    samples = _visit("catmull_rom(p, linspace(0, 1, 200))", {"p": path})
+    dense = _visit("resample_curve(p, 4000, 1)", {"p": path})
+    gap = torch.linalg.vector_norm(samples.unsqueeze(1) - dense.unsqueeze(0), dim=-1).min(dim=1).values
+    assert gap.max() < 0.01
+
+
 def test_resample_curve_uses_linear_arc_length_by_default():
     result = _visit("resample_curve([[0, 0], [1, 0], [1, 3]], 5)", {})
     expected = torch.tensor([[0, 0], [1, 0], [1, 1], [1, 2], [1, 3]], dtype=torch.float32)

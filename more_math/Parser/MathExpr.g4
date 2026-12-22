@@ -1524,6 +1524,35 @@ func3:
 		  */
 	| CURVE_VECTOR LPAREN expr COMMA expr (COMMA expr)? RPAREN # CurveVectorFunc
 		/**
+		  curve_tangent(points, shape, [smooth]) - returns the unit direction along a polyline at each grid point's nearest point.
+		  - points: ordered curve vertices shaped [point_count, rank(shape)] in grid-index coordinates
+		  - shape: output grid dimensions
+		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
+		  - result shape is [*shape, rank(shape)]; cells whose curve has no direction get a zero vector
+		  */
+	| CURVE_TANGENT LPAREN expr COMMA expr (COMMA expr)? RPAREN # CurveTangentFunc
+		/**
+		  polygon_distance(points, shape, [smooth]) - returns the signed distance from each grid point to a closed polyline, negative inside and positive outside.
+		  - points: polygon vertices shaped [point_count, 2] in grid-index coordinates; the path closes from the last vertex back to the first
+		  - shape: output grid dimensions; must be rank 2 to measure inside and outside
+		  - smooth: value from 0 to 1; 0 follows the straight edges, 1 follows a centripetal Catmull-Rom spline through the vertices, and intermediate values blend between them (default: 0)
+		  */
+	| POLYGON_DISTANCE LPAREN expr COMMA expr (COMMA expr)? RPAREN # PolygonDistanceFunc
+		/**
+		  curve_nearest(points, query, [smooth]) - returns the nearest point on a polyline for each query point, shaped like query.
+		  - points: ordered curve vertices shaped [point_count, point_dimension]
+		  - query: points to measure shaped [query_count, point_dimension]
+		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
+		  - distance to the curve is norm(result - query)
+		  */
+	| CURVE_NEAREST LPAREN expr COMMA expr (COMMA expr)? RPAREN # CurveNearestFunc
+		/**
+		  catmull_rom(points, t) - evaluates a centripetal Catmull-Rom spline through the points and returns points shaped [*t.shape, point_dimension].
+		  - points: spline vertices shaped [point_count, point_dimension] with at least two points
+		  - t: scalar, list, or tensor of curve parameters; 0 gives the first point, 1 gives the last, and values outside 0..1 extrapolate
+		  */
+	| CATMULL_ROM LPAREN expr COMMA expr RPAREN # CatmullRomFunc
+		/**
 		   gather(x, dim, indices) - gathers elements of x along dim at the given indices.
 		   - x: source tensor
 		   - dim: dimension to gather along
@@ -2249,6 +2278,10 @@ RESAMPLE_CURVE: 'resample_curve';
 BEZIER: 'bezier';
 CURVE_DISTANCE: 'curve_distance';
 CURVE_VECTOR: 'curve_vector';
+CURVE_TANGENT: 'curve_tangent';
+POLYGON_DISTANCE: 'polygon_distance';
+CURVE_NEAREST: 'curve_nearest';
+CATMULL_ROM: 'catmull_rom';
 VARIABLE: ~[0-9 \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]
 		  ~[ \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]*;
 

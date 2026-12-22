@@ -2879,6 +2879,42 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#CurveTangentFunc.
+    def enterCurveTangentFunc(self, ctx:MathExprParser.CurveTangentFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CurveTangentFunc.
+    def exitCurveTangentFunc(self, ctx:MathExprParser.CurveTangentFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#PolygonDistanceFunc.
+    def enterPolygonDistanceFunc(self, ctx:MathExprParser.PolygonDistanceFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#PolygonDistanceFunc.
+    def exitPolygonDistanceFunc(self, ctx:MathExprParser.PolygonDistanceFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#CurveNearestFunc.
+    def enterCurveNearestFunc(self, ctx:MathExprParser.CurveNearestFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CurveNearestFunc.
+    def exitCurveNearestFunc(self, ctx:MathExprParser.CurveNearestFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#CatmullRomFunc.
+    def enterCatmullRomFunc(self, ctx:MathExprParser.CatmullRomFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CatmullRomFunc.
+    def exitCatmullRomFunc(self, ctx:MathExprParser.CatmullRomFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#GatherFunc.
     def enterGatherFunc(self, ctx:MathExprParser.GatherFuncContext):
         pass

@@ -1589,6 +1589,11 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#BezierFunc.
+    def visitBezierFunc(self, ctx:MathExprParser.BezierFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#GatherFunc.
     def visitGatherFunc(self, ctx:MathExprParser.GatherFuncContext):
         return self.visitChildren(ctx)

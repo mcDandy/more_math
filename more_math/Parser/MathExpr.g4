@@ -1503,6 +1503,12 @@ func3:
 		  */
 	| RESAMPLE_CURVE LPAREN expr COMMA expr (COMMA expr)? RPAREN # ResampleCurveFunc
 		/**
+		  bezier(points, t) - evaluates a Bezier curve and returns points shaped [*t.shape, point_dimension].
+		  - points: control points shaped [control_point_count, point_dimension]
+		  - t: scalar, list, or tensor of curve parameters; values outside 0..1 extrapolate
+		  */
+	| BEZIER LPAREN expr COMMA expr RPAREN # BezierFunc
+		/**
 		   gather(x, dim, indices) - gathers elements of x along dim at the given indices.
 		   - x: source tensor
 		   - dim: dimension to gather along
@@ -2225,6 +2231,7 @@ GRID_POINTS: 'grid_points';
 TRANSFORM_POINTS: 'transform_points';
 RASTERIZE_POINTS: 'rasterize_points';
 RESAMPLE_CURVE: 'resample_curve';
+BEZIER: 'bezier';
 VARIABLE: ~[0-9 \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]
 		  ~[ \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]*;
 

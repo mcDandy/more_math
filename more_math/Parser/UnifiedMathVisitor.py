@@ -6841,6 +6841,28 @@ class UnifiedMathVisitor(MathExprVisitor):
             result = linear
         return result.to(dtype=output_dtype)
 
+    def visitBezierFunc(self, ctx):
+        points = self._promote_to_tensor((yield ctx.expr(0)))
+        t = self._promote_to_tensor((yield ctx.expr(1)))
+        if points.ndim != 2 or points.shape[0] == 0 or points.shape[1] == 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: bezier points must have shape [control_point_count, point_dimension] with nonzero dimensions")
+
+        output_dtype = points.dtype
+        if points.dtype in _FLOAT8_DTYPES:
+            compute_dtype = torch.float16
+        elif points.is_floating_point():
+            compute_dtype = points.dtype
+        else:
+            compute_dtype = output_dtype = torch.float32
+
+        points = points.to(device=self.device, dtype=compute_dtype)
+        t = t.to(device=self.device, dtype=compute_dtype)
+        work = points.expand(t.shape + points.shape).clone()
+        weight = t.unsqueeze(-1).unsqueeze(-1)
+        while work.shape[-2] > 1:
+            work = torch.lerp(work[..., :-1, :], work[..., 1:, :], weight)
+        return work[..., 0, :].to(dtype=output_dtype)
+
     def visitCoordsFunc(self, ctx):
         """coords(shape, dim) - generate a coordinate field along one axis"""
         shape = self._normalize_shape_arg((yield ctx.expr(0)), ctx, "coords shape")

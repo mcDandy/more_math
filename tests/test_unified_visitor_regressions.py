@@ -452,6 +452,28 @@ def test_curve_generator_rotates_sample_space_before_projection():
     assert torch.equal(result, torch.tensor([[0.5], [0.5], [0.5]]))
 
 
+def test_bezier_evaluates_control_points_at_scalar_and_batched_parameters():
+    controls = [[0, 0], [1, 2], [2, 0]]
+    midpoint = _visit("bezier(controls, 0.5)", {"controls": controls})
+    assert torch.equal(midpoint, torch.tensor([1.0, 1.0]))
+
+    samples = _visit("bezier(controls, [0, 0.5, 1])", {"controls": controls})
+    expected = torch.tensor([[0.0, 0.0], [1.0, 1.0], [2.0, 0.0]])
+    assert torch.equal(samples, expected)
+
+
+def test_bezier_supports_multidimensional_parameter_tensors_and_extrapolation():
+    parameters = torch.tensor([[0.0, 0.5], [1.0, 1.5]])
+    result = _visit("bezier(controls, t)", {"controls": [[0], [2]], "t": parameters})
+    assert result.shape == (2, 2, 1)
+    assert torch.equal(result[..., 0], parameters * 2)
+
+
+def test_bezier_rejects_empty_or_non_point_control_data():
+    with pytest.raises(ValueError, match="bezier points must have shape"):
+        _visit("bezier([], 0.5)", {})
+
+
 def test_halton_returns_low_discrepancy_points():
     result = _visit("halton(3, [4, 4])", {})
     expected = torch.tensor([[0.5, 1 / 3], [0.25, 2 / 3], [0.75, 1 / 9]])

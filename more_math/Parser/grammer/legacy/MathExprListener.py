@@ -2852,6 +2852,15 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#BezierFunc.
+    def enterBezierFunc(self, ctx:MathExprParser.BezierFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#BezierFunc.
+    def exitBezierFunc(self, ctx:MathExprParser.BezierFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#GatherFunc.
     def enterGatherFunc(self, ctx:MathExprParser.GatherFuncContext):
         pass

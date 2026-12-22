@@ -6748,6 +6748,94 @@ class UnifiedMathVisitor(MathExprVisitor):
         result.index_put_(tuple(indices.unbind(dim=1)), values[in_bounds], accumulate=True)
         return result
 
+    def _nearest_polyline(self, query_points, starts, deltas, lengths_squared):
+        query_start_dot = torch.matmul(query_points, starts.transpose(0, 1))
+        query_delta_dot = torch.matmul(query_points, deltas.transpose(0, 1))
+        start_delta_dot = (starts * deltas).sum(dim=1)
+        projection = query_delta_dot - start_delta_dot
+        fraction = (projection / lengths_squared).clamp(0, 1)
+
+        distance_squared = (
+            query_points.square().sum(dim=1, keepdim=True)
+            + starts.square().sum(dim=1).unsqueeze(0)
+            - 2 * query_start_dot
+            - 2 * fraction * projection
+            + fraction.square() * lengths_squared
+        )
+        nearest_segment = distance_squared.argmin(dim=1)
+        nearest_fraction = fraction.gather(1, nearest_segment.unsqueeze(1)).squeeze(1)
+        nearest_starts = starts[nearest_segment]
+        nearest_deltas = deltas[nearest_segment]
+        offset = nearest_starts + nearest_fraction.unsqueeze(1) * nearest_deltas - query_points
+        return offset, torch.linalg.vector_norm(offset, dim=1)
+
+    def _curve_field(self, ctx, vector_field):
+        points = self._promote_to_tensor((yield ctx.expr(0)))
+        shape = self._normalize_shape_arg((yield ctx.expr(1)), ctx, "curve field shape")
+        dimensions = len(shape)
+        if dimensions == 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve field shape must have at least one dimension")
+        if any(size < 0 for size in shape):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve field dimensions must be nonnegative")
+        if points.ndim != 2 or points.shape[0] == 0 or points.shape[1] != dimensions:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve points must have shape [point_count, {dimensions}] with at least one point")
+        if points.is_complex():
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve points must be real-valued")
+
+        compute_dtype = torch.float64 if points.dtype == torch.float64 else torch.float32
+        points = points.to(device=self.device, dtype=compute_dtype)
+        starts = points[:-1]
+        deltas = points[1:] - starts
+        lengths_squared = deltas.square().sum(dim=1)
+        nonzero_segments = lengths_squared > 0
+        starts = starts[nonzero_segments]
+        deltas = deltas[nonzero_segments]
+        lengths_squared = lengths_squared[nonzero_segments]
+        single_point = starts.shape[0] == 0
+        if single_point:
+            starts = points[:1]
+
+        point_count = math.prod(shape)
+        distances = torch.empty(point_count, dtype=compute_dtype, device=self.device) if not vector_field else None
+        vectors = torch.empty((point_count, dimensions), dtype=compute_dtype, device=self.device) if vector_field else None
+        segment_count = max(starts.shape[0], 1)
+        if torch.device(self.device).type == "cuda":
+            free_memory, _ = torch.cuda.mem_get_info(self.device)
+            temporary_memory = free_memory // 2
+            bytes_per_pair = compute_dtype.itemsize * 8
+            max_query_segment_pairs = max(1, temporary_memory // bytes_per_pair)
+        else:
+            max_query_segment_pairs = 4_194_304
+        query_chunk_size = max(1, min(point_count, max_query_segment_pairs // segment_count))
+
+        for chunk_start in range(0, point_count, query_chunk_size):
+            chunk_end = min(chunk_start + query_chunk_size, point_count)
+            linear_indices = torch.arange(chunk_start, chunk_end, dtype=torch.int64, device=self.device)
+            query_points = torch.empty((chunk_end - chunk_start, dimensions), dtype=compute_dtype, device=self.device)
+            for axis in range(dimensions - 1, -1, -1):
+                query_points[:, axis] = linear_indices.remainder(shape[axis])
+                linear_indices = torch.div(linear_indices, shape[axis], rounding_mode="floor")
+
+            if single_point:
+                offset = starts - query_points
+                distance = torch.linalg.vector_norm(offset, dim=1)
+            else:
+                offset, distance = self._nearest_polyline(query_points, starts, deltas, lengths_squared)
+            if not vector_field:
+                distances[chunk_start:chunk_end] = distance
+            if vector_field:
+                vectors[chunk_start:chunk_end] = offset
+
+        if vector_field:
+            return vectors.reshape(*shape, dimensions)
+        return distances.reshape(shape)
+
+    def visitCurveDistanceFunc(self, ctx):
+        return (yield from self._curve_field(ctx, False))
+
+    def visitCurveVectorFunc(self, ctx):
+        return (yield from self._curve_field(ctx, True))
+
     def _resample_by_length(self, points, count):
         if count == 0:
             return points.new_empty((0, points.shape[1]))

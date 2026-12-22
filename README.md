@@ -474,6 +474,9 @@ ___
 - `grid_points(shape)` - returns every row-major grid coordinate as a float tensor shaped `[product(shape), rank(shape)]`.
 - `transform_points(points, matrix)` - applies an affine homogeneous matrix to points shaped `[point_count, point_dimension]`. Uses column-vector matrix convention; translation is in the matrix's last column. A 2D matrix has rows `[v1, v2, tx]`, `[v3, v4, ty]`, `[0, 0, 1]`.
 - `rasterize_points(points, shape, [values])` - rounds grid-index coordinates to nearest cells and sums values into a float field shaped like `shape`. Values default to one per point; out-of-bounds points are ignored.
+- `curve_distance(points, shape)` - returns the Euclidean distance from each grid cell to the nearest point on an ordered polyline. Vertices use grid-index coordinates.
+- `curve_vector(points, shape)` - returns vectors from each grid cell toward its nearest point on an ordered polyline, shaped `[*shape, rank(shape)]`. Vector magnitude equals `curve_distance`; vertices use grid-index coordinates.
+- On CUDA, these functions size query batches from currently free VRAM, reserving half for other allocations; they process all segments together within each batch.
 - `resample_curve(points, count, [smooth])` - resamples an ordered point path to `count` evenly spaced arc-length samples. `smooth` defaults to 0 for linear interpolation; 1 uses centripetal Catmull-Rom smoothing, with intermediate values blending between the two.
 - `bezier(points, t)` - evaluates a Bézier curve from control points shaped `[control_point_count, point_dimension]`; `t` can be a scalar, list, or tensor, and the result shape is `[*t.shape, point_dimension]`. Values outside `0..1` extrapolate.
 - `coordinates(shape, dim, [dtype])` / `coords` - axis-aligned gradient yielding the index coordinate along `dim`. The optional dtype template supplies the output dtype; defaults to float32.

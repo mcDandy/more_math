@@ -508,6 +508,42 @@ def test_rasterize_points_sums_collisions_and_ignores_outside_points():
     assert torch.equal(result, torch.tensor([[5.0, 0.0], [0.0, 5.0]]))
 
 
+def test_curve_distance_uses_nearest_point_on_segments_not_vertices():
+    result = _visit("curve_distance([[0, 0], [2, 0]], [3, 2])", {})
+    expected = torch.tensor([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
+    assert torch.equal(result, expected)
+
+
+def test_curve_vector_points_toward_nearest_polyline_point():
+    result = _visit("curve_vector([[0, 0], [2, 0]], [3, 2])", {})
+    expected = torch.tensor([
+        [[0.0, 0.0], [0.0, -1.0]],
+        [[0.0, 0.0], [0.0, -1.0]],
+        [[0.0, 0.0], [0.0, -1.0]],
+    ])
+    assert torch.equal(result, expected)
+
+
+def test_curve_distance_handles_single_and_repeated_points():
+    result = _visit("curve_distance([[2, 1], [2, 1]], [3, 2])", {})
+    assert torch.equal(result, torch.tensor([[math.sqrt(5), 2.0], [math.sqrt(2), 1.0], [1.0, 0.0]]))
+
+
+def test_curve_fields_chunk_segments_and_accept_empty_output_shapes():
+    points = [[index, 0] for index in range(301)]
+    result = _visit("curve_distance(points, [1, 2])", {"points": points})
+    assert torch.equal(result, torch.tensor([[0.0, 1.0]]))
+    empty = _visit("curve_vector(points, [0, 2])", {"points": points})
+    assert empty.shape == (0, 2, 2)
+
+
+def test_curve_fields_require_nonempty_real_points_and_matching_dimensions():
+    with pytest.raises(ValueError, match="curve points must have shape"):
+        _visit("curve_distance([], [2, 2])", {})
+    with pytest.raises(ValueError, match="curve points must have shape"):
+        _visit("curve_vector([[0]], [2, 2])", {})
+
+
 def test_resample_curve_uses_linear_arc_length_by_default():
     result = _visit("resample_curve([[0, 0], [1, 0], [1, 3]], 5)", {})
     expected = torch.tensor([[0, 0], [1, 0], [1, 1], [1, 2], [1, 3]], dtype=torch.float32)

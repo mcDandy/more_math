@@ -2861,6 +2861,24 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#CurveDistanceFunc.
+    def enterCurveDistanceFunc(self, ctx:MathExprParser.CurveDistanceFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CurveDistanceFunc.
+    def exitCurveDistanceFunc(self, ctx:MathExprParser.CurveDistanceFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#CurveVectorFunc.
+    def enterCurveVectorFunc(self, ctx:MathExprParser.CurveVectorFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CurveVectorFunc.
+    def exitCurveVectorFunc(self, ctx:MathExprParser.CurveVectorFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#GatherFunc.
     def enterGatherFunc(self, ctx:MathExprParser.GatherFuncContext):
         pass

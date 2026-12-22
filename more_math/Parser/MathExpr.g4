@@ -1299,14 +1299,14 @@ func3:
 		  - overlay: value placed on top of base
 		  - offset: position of the overlay's low corner in base, one value per dimension
 		  - opacity: 0-1 blend amount; a number or a tensor shaped like overlay (default: 1)
-		  - mode: blend mode name for tensors, see blend() (default: "normal")
+		  - mode: blend mode name for tensors: normal, multiply, screen, overlay, soft_light, hard_light, darken, lighten, difference, exclusion, add, subtract, color_dodge, color_burn (default: "normal")
 		*/
 	| OVERLAY LPAREN expr COMMA expr COMMA expr (COMMA expr (COMMA expr)?)? RPAREN	# OverlayFunc
 		/**
-		  blend(base, top, mode, [opacity]) - blends top onto base with a blend mode, like layers in an image editor. Shapes broadcast; use overlay() to place a smaller layer at an offset. Modes: normal, multiply, screen, overlay, soft_light, hard_light, darken, lighten, difference, exclusion, add, subtract, color_dodge, color_burn
+		  blend(base, top, mode, [opacity]) - blends top onto base with a blend mode, like layers in an image editor. Shapes broadcast; use overlay() to place a smaller layer at an offset.
 		  - base: bottom layer
 		  - top: top layer
-		  - mode: blend mode name, e.g. "screen"
+		  - mode: blend mode name: normal, multiply, screen, overlay, soft_light, hard_light, darken, lighten, difference, exclusion, add, subtract, color_dodge, color_burn
 		  - opacity: 0-1 amount of the blended result; a number or a broadcastable tensor (default: 1)
 		*/
 	| BLEND LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# BlendFunc

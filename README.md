@@ -133,6 +133,9 @@ You can also get the node from comfy manager under the name of More math.
 - `fract(x)`: fractional part (`x - floor(x)`).
 - `sign(x)`: sign (`-1`, `0`, `1`).
 - `gamma(x)`: gamma function.
+- `erf(x)`: error function.
+- `erfc(x)`: complementary error function, `1 - erf(x)`, evaluated directly for better tail accuracy.
+- `erfinv(x)`: inverse error function.
 - `clamp(x, min, max)`: clamp to interval.
 - `step(x, edge)`: returns `1` when `x >= edge`, otherwise `0`.
 - `dist(x1, y1, x2, y2)` / `distance`: Euclidean distance between 2D points.
@@ -168,9 +171,6 @@ You can also get the node from comfy manager under the name of More math.
 - `softmax(x, [dim])`: softmax normalization.
 - `masked_softmax(logits, mask, [dim])`: softmax over nonzero mask entries; masked-out entries and fully masked slices return zero. `mask` must broadcast to `logits`; `dim` defaults to the last dimension.
 - `softmin(x, [dim])`: softmin normalization.
-- `erf(x)`: error function.
-- `erfc(x)`: complementary error function, `1 - erf(x)`, evaluated directly for better tail accuracy.
-- `erfinv(x)`: inverse error function.
 - `group_norm(x, groups, [weight], [bias], [eps])`: PyTorch GroupNorm for channel-first tensors shaped `[N, C, ...]`; `groups` must divide `C`, affine parameters are optional vectors of length `C`, and `eps` defaults to `1e-5`.
 
 #### 1.5 Logical
@@ -202,9 +202,6 @@ You can also get the node from comfy manager under the name of More math.
 - `norm(x, [p], [dims])`: p-norm globally or along one or more dimensions; `p` defaults to `2`.
 - `normalize(x, [p], [dim], [eps])`: normalize each vector along `dim` (default `-1`); defaults to L2 and clamps the divisor to `eps` (`1e-12`). List input returns a nested list; tensor input returns a tensor.
 - `cossim(a, b)` / `cosine_similarity`: cosine similarity.
-- `cov(x, y)`: sample covariance of the flattened inputs.
-- `corr(x, y)` / `correlation`: Pearson correlation.
-- `entropy(x)`: Shannon entropy of `softmax(x)` (`x` is treated as logits).
 - `flip(x, dims)`: flip selected dimensions; `dims` can be a single dimension, list, or tensor of dimensions, so multiple axes can be flipped at once.
 - `swap(tensor, dim, i1, i2)`: swap two indices along dimension `dim`.
 
@@ -221,6 +218,9 @@ You can also get the node from comfy manager under the name of More math.
 - `percentile(x, p, [dim])` / `prcnt`: percentile (`p` in `0..100`), globally or along one dimension.
 - `quantile(x, q, [dim])`: quantile (`q` in `0..1`), globally or along one dimension.
 - `moment(x, a, k)`: k-th moment around center `a`.
+- `cov(x, y)`: sample covariance of the flattened inputs.
+- `corr(x, y)` / `correlation`: Pearson correlation.
+- `entropy(x)`: Shannon entropy of `softmax(x)` (`x` is treated as logits).
 - `any(x)`: `1.0` if any element is non-zero.
 - `all(x)`: `1.0` if all elements are non-zero.
 - `count(x)` / `length(x)` / `cnt(x)`: number of elements or length.

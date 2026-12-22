@@ -3286,6 +3286,22 @@ class UnifiedMathVisitor(MathExprVisitor):
                 pass
         return None
 
+    def visitDoWhileStatement(self, ctx):
+        return (yield ctx.doWhileStmt())
+
+    def visitDoWhileStmt(self, ctx):
+        while True:
+            throw_exception_if_processing_interrupted()
+            try:
+                yield ctx.stmt()
+            except BreakSignal:
+                break
+            except ContinueSignal:
+                pass
+            if not self._truthy((yield ctx.expr())):
+                break
+        return None
+
     def visitForStmt(self, ctx):
         if ctx.variableList():
             var_names = [node.getText() for node in ctx.variableList().VARIABLE()]

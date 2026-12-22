@@ -48,6 +48,7 @@ You can also get the node from comfy manager under the name of More math.
 - Control flow:
   - `if/elif/else`
   - `while`
+  - `do ... while`
   - `for`
   - blocks `{ ... }`
   - `return`
@@ -63,9 +64,10 @@ You can also get the node from comfy manager under the name of More math.
 
 ### Control Flow Statements
 
-- **Conditions** (`if`, `while`, ternary) are true when the value, or any of its elements, is non-zero. On a tensor the ternary picks per element instead.
+- **Conditions** (`if`, `while`, `do ... while`, ternary) are true when the value, or any of its elements, is non-zero. On a tensor the ternary picks per element instead.
 - **If/Elif/Else**: `if (condition) statement elif (condition) statement [else statement]`
 - **While Loops**: `while (condition) statement`
+- **Do-While Loops**: `do statement while (condition);` (runs the body at least once)
 - **For Loops**: `for (variable in expression) statement` or `for ([a, b] in expression) statement`
 - **Blocks**: `{ statement1; statement2; ... }`
   - New variables defined in blocks are isolated and don't leak to outer scope

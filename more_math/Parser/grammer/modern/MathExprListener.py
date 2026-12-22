@@ -89,6 +89,15 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#DoWhileStatement.
+    def enterDoWhileStatement(self, ctx:MathExprParser.DoWhileStatementContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#DoWhileStatement.
+    def exitDoWhileStatement(self, ctx:MathExprParser.DoWhileStatementContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#WhileStatement.
     def enterWhileStatement(self, ctx:MathExprParser.WhileStatementContext):
         pass
@@ -167,6 +176,15 @@ class MathExprListener(ParseTreeListener):
 
     # Exit a parse tree produced by MathExprParser#ifStmt.
     def exitIfStmt(self, ctx:MathExprParser.IfStmtContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#doWhileStmt.
+    def enterDoWhileStmt(self, ctx:MathExprParser.DoWhileStmtContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#doWhileStmt.
+    def exitDoWhileStmt(self, ctx:MathExprParser.DoWhileStmtContext):
         pass
 
 

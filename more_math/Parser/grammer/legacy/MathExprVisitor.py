@@ -54,6 +54,11 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#DoWhileStatement.
+    def visitDoWhileStatement(self, ctx:MathExprParser.DoWhileStatementContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#WhileStatement.
     def visitWhileStatement(self, ctx:MathExprParser.WhileStatementContext):
         return self.visitChildren(ctx)
@@ -96,6 +101,11 @@ class MathExprVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by MathExprParser#ifStmt.
     def visitIfStmt(self, ctx:MathExprParser.IfStmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#doWhileStmt.
+    def visitDoWhileStmt(self, ctx:MathExprParser.DoWhileStmtContext):
         return self.visitChildren(ctx)
 
 

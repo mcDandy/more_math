@@ -32,6 +32,7 @@ paramList: VARIABLE (COMMA VARIABLE)*;
 stmt:
 	ifStmt				# IfStatement
 	| funcDef			# FunctionDefStatement
+	| doWhileStmt		# DoWhileStatement
 	| whileStmt			# WhileStatement
 	| block				# BlockStatement
 	| breakStmt			# BreakStatement
@@ -42,6 +43,7 @@ stmt:
 	| expr SEMICOLON	# ExprStatement;
 
 ifStmt: IF LPAREN expr RPAREN stmt (ELIF LPAREN expr RPAREN stmt)* (ELSE stmt)?;
+doWhileStmt: DO stmt WHILE LPAREN expr RPAREN SEMICOLON;
 whileStmt: WHILE LPAREN expr RPAREN stmt;
 forStmt: FOR LPAREN (VARIABLE | LBRACKET variableList RBRACKET) IN expr RPAREN stmt;
 block: LBRACE stmt* RBRACE;
@@ -2115,6 +2117,7 @@ IF: 'if';
 ELIF: 'elif';
 ELSE: 'else';
 WHILE: 'while';
+DO: 'do';
 FOR: 'for';
 IN: 'in';
 BREAK: 'break';

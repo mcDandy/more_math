@@ -287,6 +287,7 @@ You can also get the node from comfy manager under the name of More math.
 - `pinv(x)`: inverse permutation (`result[x[i]] = i`); this is not the matrix pseudoinverse, use `inv(x, 1)` for that.
 - `singular_value_decomposition(x,[full_matrices])`/`svd`: singular value decomposition.
 - `diagonal_matrix(x,shape,[offset],[dim1],[dim2])` / `diag`: create a diagonal matrix from a vector. The diagonal can be offset from the main diagonal using the `offset` parameter. The `dim1` and `dim2` parameters specify which dimensions to use for the diagonal.
+
 #### 2.6 Mapping / Sampling
 - `map(tensor, c1, ...)`: coordinate remapping via `grid_sample`.
   - supports up to `3` coordinate inputs,
@@ -495,10 +496,17 @@ ___
 - `stack_clear(id)`: clear stack slot.
 - `stack_has(id)`: check whether slot exists and is non-empty.
 
-### 13) Dictionary 
+### 13) Dictionary
  - `add_key(dict, key, value)` - add a key-value pair to a dictionary.
  - `remove_key(dict, key)` / `rm_key` - remove a key-value pair from a dictionary.
  - `keys(dict)` - returns a list of dictionary keys in insertion order.
+ - `get_changed_keys(dict)` / `changed_keys` - keys modified or added since the baseline.
+ - `get_added_keys(dict)` / `added_keys` - keys added since the baseline.
+ - `get_removed_keys(dict)` / `removed_keys` - keys removed since the baseline.
+ - `get_unchanged_keys(dict)` / `unchanged_keys` - keys unchanged since the baseline.
+ - `enable_tracking(dict)` / `track_on` - enable change tracking and return the dict.
+ - `disable_tracking(dict)` / `track_off` - disable change tracking and return the dict.
+ - `reset_tracking(dict)` / `track_reset` - reset the tracking state and return the dict.
 
 ## Variables
 

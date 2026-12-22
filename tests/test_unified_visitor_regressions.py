@@ -538,10 +538,51 @@ def test_curve_fields_chunk_segments_and_accept_empty_output_shapes():
 
 
 def test_curve_fields_require_nonempty_real_points_and_matching_dimensions():
-    with pytest.raises(ValueError, match="curve points must have shape"):
+    with pytest.raises(ValueError, match="curve_distance points must have shape"):
         _visit("curve_distance([], [2, 2])", {})
-    with pytest.raises(ValueError, match="curve points must have shape"):
+    with pytest.raises(ValueError, match="curve_vector points must have shape"):
         _visit("curve_vector([[0]], [2, 2])", {})
+    with pytest.raises(ValueError, match="curve_distance shape must have at least one dimension"):
+        _visit("curve_distance([[0, 0]], [])", {})
+    with pytest.raises(ValueError, match="curve_vector dimensions must be nonnegative"):
+        _visit("curve_vector([[0, 0]], [-1, 2])", {})
+    with pytest.raises(ValueError, match="curve_distance points must be real-valued"):
+        _visit("curve_distance(points, [2, 2])", {"points": torch.zeros(2, 2, dtype=torch.complex64)})
+
+
+def test_curve_field_smooth_rounds_polyline_corners():
+    points = [[0, 0], [6, 0], [6, 6]]
+    linear = _visit("curve_distance(points, [7, 7])", {"points": points})
+    assert torch.equal(linear, _visit("curve_distance(points, [7, 7], 0)", {"points": points}))
+
+    smoothed = _visit("curve_distance(points, [7, 7], 1)", {"points": points})
+    assert not torch.equal(smoothed, linear)
+    assert smoothed[4, 1] > linear[4, 1]
+
+    vectors = _visit("curve_vector(points, [7, 7], 0.6)", {"points": points})
+    distances = _visit("curve_distance(points, [7, 7], 0.6)", {"points": points})
+    assert torch.allclose(vectors.norm(dim=-1), distances, atol=1e-4)
+
+
+def test_curve_field_smooth_needs_three_points_and_stays_in_range():
+    corner = [[0, 0], [3, 0], [6, 3]]
+    straight = [[0, 0], [6, 0]]
+    assert torch.equal(
+        _visit("curve_distance(points, [7, 2], 1)", {"points": straight}),
+        _visit("curve_distance(points, [7, 2])", {"points": straight}),
+    )
+    duplicates = [[2, 3], [2, 3], [2, 3]]
+    assert torch.equal(
+        _visit("curve_distance(points, [7, 2], 1)", {"points": duplicates}),
+        _visit("curve_distance(points, [7, 2])", {"points": duplicates}),
+    )
+
+    with pytest.raises(ValueError, match="curve_distance smooth must be between 0 and 1"):
+        _visit("curve_distance(points, [7, 2], 1.5)", {"points": corner})
+    with pytest.raises(ValueError, match="curve_vector smooth must be a scalar"):
+        _visit("curve_vector(points, [7, 2], t)", {"points": corner, "t": torch.tensor([0.5, 0.5])})
+    with pytest.raises(ValueError, match="curve_distance smooth must be a number"):
+        _visit('curve_distance(points, [7, 2], "x")', {"points": corner})
 
 
 def test_resample_curve_uses_linear_arc_length_by_default():

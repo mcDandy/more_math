@@ -1509,18 +1509,20 @@ func3:
 		  */
 	| BEZIER LPAREN expr COMMA expr RPAREN # BezierFunc
 		/**
-		  curve_distance(points, shape) - returns the Euclidean distance to the nearest point on a polyline for each grid point.
+		  curve_distance(points, shape, [smooth]) - returns the Euclidean distance to the nearest point on a polyline for each grid point.
 		  - points: ordered curve vertices shaped [point_count, rank(shape)] in grid-index coordinates
 		  - shape: output grid dimensions
+		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
 		  */
-	| CURVE_DISTANCE LPAREN expr COMMA expr RPAREN # CurveDistanceFunc
+	| CURVE_DISTANCE LPAREN expr COMMA expr (COMMA expr)? RPAREN # CurveDistanceFunc
 		/**
-		  curve_vector(points, shape) - returns the vector from each grid point toward its nearest point on a polyline.
+		  curve_vector(points, shape, [smooth]) - returns the vector from each grid point toward its nearest point on a polyline.
 		  - points: ordered curve vertices shaped [point_count, rank(shape)] in grid-index coordinates
 		  - shape: output grid dimensions
+		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
 		  - result shape is [*shape, rank(shape)]; vector magnitudes equal curve_distance
 		  */
-	| CURVE_VECTOR LPAREN expr COMMA expr RPAREN # CurveVectorFunc
+	| CURVE_VECTOR LPAREN expr COMMA expr (COMMA expr)? RPAREN # CurveVectorFunc
 		/**
 		   gather(x, dim, indices) - gathers elements of x along dim at the given indices.
 		   - x: source tensor

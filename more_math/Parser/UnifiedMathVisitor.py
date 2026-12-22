@@ -6748,6 +6748,23 @@ class UnifiedMathVisitor(MathExprVisitor):
         result.index_put_(tuple(indices.unbind(dim=1)), values[in_bounds], accumulate=True)
         return result
 
+    def _smooth_amount(self, ctx, index, name):
+        if len(ctx.expr()) <= index:
+            return 0.0
+        value = yield ctx.expr(index)
+        if value is None:
+            return 0.0
+        if self._is_tensor(value):
+            if value.numel() != 1:
+                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} smooth must be a scalar")
+            value = value.item()
+        if not isinstance(value, (int, float)):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} smooth must be a number")
+        value = float(value)
+        if value < 0.0 or value > 1.0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} smooth must be between 0 and 1")
+        return value
+
     def _nearest_polyline(self, query_points, starts, deltas, lengths_squared):
         query_start_dot = torch.matmul(query_points, starts.transpose(0, 1))
         query_delta_dot = torch.matmul(query_points, deltas.transpose(0, 1))
@@ -6769,21 +6786,24 @@ class UnifiedMathVisitor(MathExprVisitor):
         offset = nearest_starts + nearest_fraction.unsqueeze(1) * nearest_deltas - query_points
         return offset, torch.linalg.vector_norm(offset, dim=1)
 
-    def _curve_field(self, ctx, vector_field):
+    def _curve_field(self, ctx, vector_field, name):
         points = self._promote_to_tensor((yield ctx.expr(0)))
-        shape = self._normalize_shape_arg((yield ctx.expr(1)), ctx, "curve field shape")
+        shape = self._normalize_shape_arg((yield ctx.expr(1)), ctx, f"{name} shape")
+        smooth = yield from self._smooth_amount(ctx, 2, name)
         dimensions = len(shape)
         if dimensions == 0:
-            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve field shape must have at least one dimension")
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} shape must have at least one dimension")
         if any(size < 0 for size in shape):
-            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve field dimensions must be nonnegative")
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} dimensions must be nonnegative")
         if points.ndim != 2 or points.shape[0] == 0 or points.shape[1] != dimensions:
-            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve points must have shape [point_count, {dimensions}] with at least one point")
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} points must have shape [point_count, {dimensions}] with at least one point")
         if points.is_complex():
-            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve points must be real-valued")
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} points must be real-valued")
 
         compute_dtype = torch.float64 if points.dtype == torch.float64 else torch.float32
         points = points.to(device=self.device, dtype=compute_dtype)
+        if smooth > 0.0 and points.shape[0] > 2:
+            points = self._smooth_polyline(points, smooth)
         starts = points[:-1]
         deltas = points[1:] - starts
         lengths_squared = deltas.square().sum(dim=1)
@@ -6802,7 +6822,8 @@ class UnifiedMathVisitor(MathExprVisitor):
         if torch.device(self.device).type == "cuda":
             free_memory, _ = torch.cuda.mem_get_info(self.device)
             temporary_memory = free_memory // 2
-            bytes_per_pair = compute_dtype.itemsize * 8
+            # _nearest_polyline keeps roughly a dozen (query, segment) tensors alive at once
+            bytes_per_pair = compute_dtype.itemsize * 12
             max_query_segment_pairs = max(1, temporary_memory // bytes_per_pair)
         else:
             max_query_segment_pairs = 4_194_304
@@ -6821,20 +6842,20 @@ class UnifiedMathVisitor(MathExprVisitor):
                 distance = torch.linalg.vector_norm(offset, dim=1)
             else:
                 offset, distance = self._nearest_polyline(query_points, starts, deltas, lengths_squared)
-            if not vector_field:
-                distances[chunk_start:chunk_end] = distance
             if vector_field:
                 vectors[chunk_start:chunk_end] = offset
+            else:
+                distances[chunk_start:chunk_end] = distance
 
         if vector_field:
             return vectors.reshape(*shape, dimensions)
         return distances.reshape(shape)
 
     def visitCurveDistanceFunc(self, ctx):
-        return (yield from self._curve_field(ctx, False))
+        return (yield from self._curve_field(ctx, False, "curve_distance"))
 
     def visitCurveVectorFunc(self, ctx):
-        return (yield from self._curve_field(ctx, True))
+        return (yield from self._curve_field(ctx, True, "curve_vector"))
 
     def _resample_by_length(self, points, count):
         if count == 0:
@@ -6876,6 +6897,20 @@ class UnifiedMathVisitor(MathExprVisitor):
         samples = ((t2[:, None] - u) / (t2 - t1)[:, None]).unsqueeze(-1) * b1 + ((u - t1[:, None]) / (t2 - t1)[:, None]).unsqueeze(-1) * b2
         return torch.cat((samples.reshape(-1, points.shape[1]), points[-1:]), dim=0)
 
+    def _smooth_polyline(self, points, smooth):
+        lengths = torch.linalg.vector_norm(points[1:] - points[:-1], dim=1)
+        keep = torch.cat((torch.ones(1, dtype=torch.bool, device=points.device), lengths > 0))
+        points = points[keep]
+        if points.shape[0] < 3:
+            return points
+        # keep the densified polyline bounded so smoothing stays cheap for long curves
+        samples_per_segment = min(32, max(8, 65536 // (points.shape[0] - 1)))
+        spline = self._sample_centripetal_catmull_rom(points, samples_per_segment)
+        dense_count = spline.shape[0]
+        linear = self._resample_by_length(points, dense_count)
+        smooth_points = self._resample_by_length(spline, dense_count)
+        return torch.lerp(linear, smooth_points, smooth)
+
     def visitResampleCurveFunc(self, ctx):
         points = self._promote_to_tensor((yield ctx.expr(0)))
         if points.ndim != 2 or points.shape[1] == 0:
@@ -6885,19 +6920,7 @@ class UnifiedMathVisitor(MathExprVisitor):
         if count < 0:
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resample_curve count must be nonnegative")
 
-        smooth = 0.0
-        if len(ctx.expr()) > 2:
-            smooth_value = yield ctx.expr(2)
-            if smooth_value is not None:
-                if self._is_tensor(smooth_value):
-                    if smooth_value.numel() != 1:
-                        raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resample_curve smooth must be a scalar")
-                    smooth_value = smooth_value.item()
-                if not isinstance(smooth_value, (int, float)):
-                    raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resample_curve smooth must be a number")
-                smooth = float(smooth_value)
-        if smooth < 0.0 or smooth > 1.0:
-            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resample_curve smooth must be between 0 and 1")
+        smooth = yield from self._smooth_amount(ctx, 2, "resample_curve")
 
         output_dtype = points.dtype
         if points.dtype in _FLOAT8_DTYPES:
@@ -6945,7 +6968,7 @@ class UnifiedMathVisitor(MathExprVisitor):
 
         points = points.to(device=self.device, dtype=compute_dtype)
         t = t.to(device=self.device, dtype=compute_dtype)
-        work = points.expand(t.shape + points.shape).clone()
+        work = points.expand(t.shape + points.shape)
         weight = t.unsqueeze(-1).unsqueeze(-1)
         while work.shape[-2] > 1:
             work = torch.lerp(work[..., :-1, :], work[..., 1:, :], weight)

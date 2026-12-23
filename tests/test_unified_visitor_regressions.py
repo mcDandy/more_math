@@ -452,6 +452,28 @@ def test_curve_generator_rotates_sample_space_before_projection():
     assert torch.equal(result, torch.tensor([[0.5], [0.5], [0.5]]))
 
 
+def test_bezier_evaluates_control_points_at_scalar_and_batched_parameters():
+    controls = [[0, 0], [1, 2], [2, 0]]
+    midpoint = _visit("bezier(controls, 0.5)", {"controls": controls})
+    assert torch.equal(midpoint, torch.tensor([1.0, 1.0]))
+
+    samples = _visit("bezier(controls, [0, 0.5, 1])", {"controls": controls})
+    expected = torch.tensor([[0.0, 0.0], [1.0, 1.0], [2.0, 0.0]])
+    assert torch.equal(samples, expected)
+
+
+def test_bezier_supports_multidimensional_parameter_tensors_and_extrapolation():
+    parameters = torch.tensor([[0.0, 0.5], [1.0, 1.5]])
+    result = _visit("bezier(controls, t)", {"controls": [[0], [2]], "t": parameters})
+    assert result.shape == (2, 2, 1)
+    assert torch.equal(result[..., 0], parameters * 2)
+
+
+def test_bezier_rejects_empty_or_non_point_control_data():
+    with pytest.raises(ValueError, match="bezier points must have shape"):
+        _visit("bezier([], 0.5)", {})
+
+
 def test_halton_returns_low_discrepancy_points():
     result = _visit("halton(3, [4, 4])", {})
     expected = torch.tensor([[0.5, 1 / 3], [0.25, 2 / 3], [0.75, 1 / 9]])
@@ -484,6 +506,159 @@ def test_transform_points_uses_homogeneous_matrix_convention():
 def test_rasterize_points_sums_collisions_and_ignores_outside_points():
     result = _visit("rasterize_points([[0.2, 0.2], [0.4, 0.4], [1, 1], [2, 0]], [2, 2], [2, 3, 5, 7])", {})
     assert torch.equal(result, torch.tensor([[5.0, 0.0], [0.0, 5.0]]))
+
+
+def test_curve_distance_uses_nearest_point_on_segments_not_vertices():
+    result = _visit("curve_distance([[0, 0], [2, 0]], [3, 2])", {})
+    expected = torch.tensor([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
+    assert torch.equal(result, expected)
+
+
+def test_curve_vector_points_toward_nearest_polyline_point():
+    result = _visit("curve_vector([[0, 0], [2, 0]], [3, 2])", {})
+    expected = torch.tensor([
+        [[0.0, 0.0], [0.0, -1.0]],
+        [[0.0, 0.0], [0.0, -1.0]],
+        [[0.0, 0.0], [0.0, -1.0]],
+    ])
+    assert torch.equal(result, expected)
+
+
+def test_curve_distance_handles_single_and_repeated_points():
+    result = _visit("curve_distance([[2, 1], [2, 1]], [3, 2])", {})
+    assert torch.equal(result, torch.tensor([[math.sqrt(5), 2.0], [math.sqrt(2), 1.0], [1.0, 0.0]]))
+
+
+def test_curve_fields_chunk_segments_and_accept_empty_output_shapes():
+    points = [[index, 0] for index in range(301)]
+    result = _visit("curve_distance(points, [1, 2])", {"points": points})
+    assert torch.equal(result, torch.tensor([[0.0, 1.0]]))
+    empty = _visit("curve_vector(points, [0, 2])", {"points": points})
+    assert empty.shape == (0, 2, 2)
+
+
+def test_curve_fields_require_nonempty_real_points_and_matching_dimensions():
+    with pytest.raises(ValueError, match="curve_distance points must have shape"):
+        _visit("curve_distance([], [2, 2])", {})
+    with pytest.raises(ValueError, match="curve_vector points must have shape"):
+        _visit("curve_vector([[0]], [2, 2])", {})
+    with pytest.raises(ValueError, match="curve_distance shape must have at least one dimension"):
+        _visit("curve_distance([[0, 0]], [])", {})
+    with pytest.raises(ValueError, match="curve_vector dimensions must be nonnegative"):
+        _visit("curve_vector([[0, 0]], [-1, 2])", {})
+    with pytest.raises(ValueError, match="curve_distance points must be real-valued"):
+        _visit("curve_distance(points, [2, 2])", {"points": torch.zeros(2, 2, dtype=torch.complex64)})
+
+
+def test_curve_field_smooth_rounds_polyline_corners():
+    points = [[0, 0], [6, 0], [6, 6]]
+    linear = _visit("curve_distance(points, [7, 7])", {"points": points})
+    assert torch.equal(linear, _visit("curve_distance(points, [7, 7], 0)", {"points": points}))
+
+    smoothed = _visit("curve_distance(points, [7, 7], 1)", {"points": points})
+    assert not torch.equal(smoothed, linear)
+    assert smoothed[4, 1] > linear[4, 1]
+
+    vectors = _visit("curve_vector(points, [7, 7], 0.6)", {"points": points})
+    distances = _visit("curve_distance(points, [7, 7], 0.6)", {"points": points})
+    assert torch.allclose(vectors.norm(dim=-1), distances, atol=1e-4)
+
+
+def test_curve_field_smooth_needs_three_points_and_stays_in_range():
+    corner = [[0, 0], [3, 0], [6, 3]]
+    straight = [[0, 0], [6, 0]]
+    assert torch.equal(
+        _visit("curve_distance(points, [7, 2], 1)", {"points": straight}),
+        _visit("curve_distance(points, [7, 2])", {"points": straight}),
+    )
+    duplicates = [[2, 3], [2, 3], [2, 3]]
+    assert torch.equal(
+        _visit("curve_distance(points, [7, 2], 1)", {"points": duplicates}),
+        _visit("curve_distance(points, [7, 2])", {"points": duplicates}),
+    )
+
+    with pytest.raises(ValueError, match="curve_distance smooth must be between 0 and 1"):
+        _visit("curve_distance(points, [7, 2], 1.5)", {"points": corner})
+    with pytest.raises(ValueError, match="curve_vector smooth must be a scalar"):
+        _visit("curve_vector(points, [7, 2], t)", {"points": corner, "t": torch.tensor([0.5, 0.5])})
+    with pytest.raises(ValueError, match="curve_distance smooth must be a number"):
+        _visit('curve_distance(points, [7, 2], "x")', {"points": corner})
+
+
+def test_curve_tangent_follows_the_nearest_segment():
+    straight = _visit("curve_tangent([[0, 0], [2, 0]], [3, 2])", {})
+    assert straight.shape == (3, 2, 2)
+    assert torch.equal(straight, torch.tensor([[[1.0, 0.0], [1.0, 0.0]]] * 3))
+
+    corner = [[0, 0], [4, 0], [4, 4]]
+    tangent = _visit("curve_tangent(corner, [5, 5])", {"corner": corner})
+    assert torch.equal(tangent[4, 3], torch.tensor([0.0, 1.0]))
+    assert torch.equal(tangent[1, 2], torch.tensor([1.0, 0.0]))
+    assert torch.equal(_visit("curve_tangent([[1, 1]], [2, 2])", {}), torch.zeros(2, 2, 2))
+
+
+def test_polygon_distance_is_negative_inside_and_winding_independent():
+    square = [[2, 2], [10, 2], [10, 10], [2, 10]]
+    field = _visit("polygon_distance(square, [13, 13])", {"square": square})
+    assert field[6, 6] == -4.0
+    assert torch.allclose(field[12, 12], torch.tensor(2.0 * math.sqrt(2)))
+    assert torch.equal(field, _visit("polygon_distance(square, [13, 13])", {"square": square[::-1]}))
+
+    concave = [[2, 2], [10, 2], [10, 6], [6, 6], [6, 10], [2, 10]]
+    notch = _visit("polygon_distance(c, [13, 13])", {"c": concave})
+    assert notch[9, 9] > 0
+    assert notch[3, 9] < 0
+
+
+def test_polygon_distance_smooth_rounds_the_polygon():
+    square = [[2, 2], [10, 2], [10, 10], [2, 10]]
+    straight = _visit("polygon_distance(square, [13, 13])", {"square": square})
+    smoothed = _visit("polygon_distance(square, [13, 13], 1)", {"square": square})
+    assert not torch.equal(smoothed, straight)
+    assert (smoothed < 0).sum() < (straight < 0).sum()
+
+
+def test_polygon_distance_needs_a_plane():
+    with pytest.raises(ValueError, match="polygon_distance needs a rank-2 shape"):
+        _visit("polygon_distance([[0, 0, 0], [1, 0, 0]], [4, 4, 4])", {})
+
+
+def test_curve_nearest_returns_points_on_the_polyline():
+    result = _visit("curve_nearest([[0, 0], [2, 0]], q)", {"q": [[1, 1], [5, 3], [-3, 2]]})
+    assert torch.equal(result, torch.tensor([[1.0, 0.0], [2.0, 0.0], [0.0, 0.0]]))
+
+    path = [[0, 0], [4, 0], [4, 4]]
+    queries = torch.stack((torch.arange(9).repeat_interleave(7), torch.arange(7).repeat(9)), dim=1).float()
+    nearest = _visit("curve_nearest(p, q)", {"p": path, "q": queries})
+    distance = torch.linalg.vector_norm(nearest - queries, dim=1).reshape(9, 7)
+    assert torch.allclose(distance, _visit("curve_distance(p, [9, 7])", {"p": path}), atol=1e-4)
+
+
+def test_curve_nearest_rejects_mismatched_or_complex_queries():
+    with pytest.raises(ValueError, match="curve_nearest points must have shape"):
+        _visit("curve_nearest([[0, 0]], q)", {"q": [[0, 0, 0]]})
+    with pytest.raises(ValueError, match="curve_nearest query must be a real"):
+        _visit("curve_nearest([[0, 0]], q)", {"q": torch.zeros(2, 2, dtype=torch.complex64)})
+
+
+def test_catmull_rom_interpolates_its_points():
+    result = _visit("catmull_rom([[0, 0], [1, 2], [2, 0]], [0, 0.5, 1])", {})
+    assert torch.equal(result, torch.tensor([[0.0, 0.0], [1.0, 2.0], [2.0, 0.0]]))
+
+    batched = _visit("catmull_rom(p, t)", {"p": [[0, 0], [1, 2], [2, 0]], "t": torch.tensor([[0.1, 0.4], [0.7, 1.0]])})
+    assert batched.shape == (2, 2, 2)
+    assert torch.allclose(_visit("catmull_rom([[0, 0], [1, 2], [2, 0]], -0.5)", {}), torch.tensor([-1.0, 2.0]), atol=1e-4)
+
+    with pytest.raises(ValueError, match="catmull_rom points must have shape"):
+        _visit("catmull_rom([[0, 0]], 0.5)", {})
+
+
+def test_catmull_rom_follows_the_spline_resample_curve_smooths_to():
+    path = [[0, 0], [4, 1], [6, 5], [2, 7], [-1, 4]]
+    samples = _visit("catmull_rom(p, linspace(0, 1, 200))", {"p": path})
+    dense = _visit("resample_curve(p, 4000, 1)", {"p": path})
+    gap = torch.linalg.vector_norm(samples.unsqueeze(1) - dense.unsqueeze(0), dim=-1).min(dim=1).values
+    assert gap.max() < 0.01
 
 
 def test_resample_curve_uses_linear_arc_length_by_default():

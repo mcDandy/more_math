@@ -54,6 +54,11 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#DoWhileStatement.
+    def visitDoWhileStatement(self, ctx:MathExprParser.DoWhileStatementContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#WhileStatement.
     def visitWhileStatement(self, ctx:MathExprParser.WhileStatementContext):
         return self.visitChildren(ctx)
@@ -96,6 +101,11 @@ class MathExprVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by MathExprParser#ifStmt.
     def visitIfStmt(self, ctx:MathExprParser.IfStmtContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#doWhileStmt.
+    def visitDoWhileStmt(self, ctx:MathExprParser.DoWhileStmtContext):
         return self.visitChildren(ctx)
 
 
@@ -1576,6 +1586,41 @@ class MathExprVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by MathExprParser#ResampleCurveFunc.
     def visitResampleCurveFunc(self, ctx:MathExprParser.ResampleCurveFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#BezierFunc.
+    def visitBezierFunc(self, ctx:MathExprParser.BezierFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#CurveDistanceFunc.
+    def visitCurveDistanceFunc(self, ctx:MathExprParser.CurveDistanceFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#CurveVectorFunc.
+    def visitCurveVectorFunc(self, ctx:MathExprParser.CurveVectorFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#CurveTangentFunc.
+    def visitCurveTangentFunc(self, ctx:MathExprParser.CurveTangentFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#PolygonDistanceFunc.
+    def visitPolygonDistanceFunc(self, ctx:MathExprParser.PolygonDistanceFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#CurveNearestFunc.
+    def visitCurveNearestFunc(self, ctx:MathExprParser.CurveNearestFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#CatmullRomFunc.
+    def visitCatmullRomFunc(self, ctx:MathExprParser.CatmullRomFuncContext):
         return self.visitChildren(ctx)
 
 

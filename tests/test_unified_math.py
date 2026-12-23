@@ -651,6 +651,33 @@ def test_correlation():
     corr_yx = parse_and_visit("corr(y, x)", vars)
     assert abs(corr_xy - corr_yx) < 1e-10  # Should be identical
 
+def test_cov_corr_dims():
+    """cov/corr reduce along optional dims; empty dims keeps the scalar behavior."""
+    x = torch.tensor([[1.0, 2.0, 3.0], [2.0, 4.0, 6.0], [3.0, 5.0, 7.0], [4.0, 6.0, 8.0]])
+    y = torch.tensor([[2.0, 1.0, 3.0], [4.0, 2.0, 6.0], [6.0, 3.0, 9.0], [8.0, 4.0, 12.0]])
+    vars = {"x": x, "y": y}
+
+    # No dims -> single scalar (backwards compatible)
+    assert isinstance(parse_and_visit("cov(x, y)", vars), float)
+    assert isinstance(parse_and_visit("corr(x, y)", vars), float)
+
+    # dims=0 -> one value per column, matching a manual per-feature covariance
+    cov_col = parse_and_visit("cov(x, y, 0)", vars)
+    manual = ((x - x.mean(0)) * (y - y.mean(0))).sum(0) / (x.shape[0] - 1)
+    assert tuple(cov_col.shape) == (3,)
+    assert torch.allclose(cov_col.float(), manual.float(), atol=1e-5)
+
+    # All dims -> same as the flattened scalar
+    assert abs(parse_and_visit("cov(x, y, [0, 1])", vars) - parse_and_visit("cov(x, y)", vars)) < 1e-6
+    assert abs(parse_and_visit("corr(x, y, [0, 1])", vars) - parse_and_visit("corr(x, y)", vars)) < 1e-6
+
+    # Self correlation along dim 0 is 1 per feature
+    assert torch.allclose(parse_and_visit("corr(x, x, 0)", vars), torch.ones(3), atol=1e-6)
+
+    # Reducing a size-1 dimension yields zeros instead of dividing by (n-1)=0
+    z = torch.tensor([[1.0, 2.0, 3.0]])
+    assert torch.equal(parse_and_visit("cov(z, z, 0)", {"z": z}), torch.zeros(3))
+
 def test_entropy_and_correlation_edge_cases():
     """Test edge cases for entropy and correlation."""
     vars = {}

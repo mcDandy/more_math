@@ -89,6 +89,15 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#DoWhileStatement.
+    def enterDoWhileStatement(self, ctx:MathExprParser.DoWhileStatementContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#DoWhileStatement.
+    def exitDoWhileStatement(self, ctx:MathExprParser.DoWhileStatementContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#WhileStatement.
     def enterWhileStatement(self, ctx:MathExprParser.WhileStatementContext):
         pass
@@ -167,6 +176,15 @@ class MathExprListener(ParseTreeListener):
 
     # Exit a parse tree produced by MathExprParser#ifStmt.
     def exitIfStmt(self, ctx:MathExprParser.IfStmtContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#doWhileStmt.
+    def enterDoWhileStmt(self, ctx:MathExprParser.DoWhileStmtContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#doWhileStmt.
+    def exitDoWhileStmt(self, ctx:MathExprParser.DoWhileStmtContext):
         pass
 
 
@@ -2831,6 +2849,69 @@ class MathExprListener(ParseTreeListener):
 
     # Exit a parse tree produced by MathExprParser#ResampleCurveFunc.
     def exitResampleCurveFunc(self, ctx:MathExprParser.ResampleCurveFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#BezierFunc.
+    def enterBezierFunc(self, ctx:MathExprParser.BezierFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#BezierFunc.
+    def exitBezierFunc(self, ctx:MathExprParser.BezierFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#CurveDistanceFunc.
+    def enterCurveDistanceFunc(self, ctx:MathExprParser.CurveDistanceFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CurveDistanceFunc.
+    def exitCurveDistanceFunc(self, ctx:MathExprParser.CurveDistanceFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#CurveVectorFunc.
+    def enterCurveVectorFunc(self, ctx:MathExprParser.CurveVectorFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CurveVectorFunc.
+    def exitCurveVectorFunc(self, ctx:MathExprParser.CurveVectorFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#CurveTangentFunc.
+    def enterCurveTangentFunc(self, ctx:MathExprParser.CurveTangentFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CurveTangentFunc.
+    def exitCurveTangentFunc(self, ctx:MathExprParser.CurveTangentFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#PolygonDistanceFunc.
+    def enterPolygonDistanceFunc(self, ctx:MathExprParser.PolygonDistanceFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#PolygonDistanceFunc.
+    def exitPolygonDistanceFunc(self, ctx:MathExprParser.PolygonDistanceFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#CurveNearestFunc.
+    def enterCurveNearestFunc(self, ctx:MathExprParser.CurveNearestFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CurveNearestFunc.
+    def exitCurveNearestFunc(self, ctx:MathExprParser.CurveNearestFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#CatmullRomFunc.
+    def enterCatmullRomFunc(self, ctx:MathExprParser.CatmullRomFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CatmullRomFunc.
+    def exitCatmullRomFunc(self, ctx:MathExprParser.CatmullRomFuncContext):
         pass
 
 

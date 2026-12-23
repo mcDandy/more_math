@@ -32,6 +32,7 @@ paramList: VARIABLE (COMMA VARIABLE)*;
 stmt:
 	ifStmt				# IfStatement
 	| funcDef			# FunctionDefStatement
+	| doWhileStmt		# DoWhileStatement
 	| whileStmt			# WhileStatement
 	| block				# BlockStatement
 	| breakStmt			# BreakStatement
@@ -42,6 +43,7 @@ stmt:
 	| expr SEMICOLON	# ExprStatement;
 
 ifStmt: IF LPAREN expr RPAREN stmt (ELIF LPAREN expr RPAREN stmt)* (ELSE stmt)?;
+doWhileStmt: DO stmt WHILE LPAREN expr RPAREN SEMICOLON;
 whileStmt: WHILE LPAREN expr RPAREN stmt;
 forStmt: FOR LPAREN (VARIABLE | LBRACKET variableList RBRACKET) IN expr RPAREN stmt;
 block: LBRACE stmt* RBRACE;
@@ -893,17 +895,19 @@ func2:
 		*/
 	| FLIP LPAREN expr COMMA expr RPAREN			# FlipFunc
 		/**
-		  cov(x, y) - computes the sample covariance of the flattened x and y (which must have the same number of elements)
-		  - x: first values; flattened
-		  - y: second values with the same number of elements
-		*/
-	| COV LPAREN expr COMMA expr RPAREN			# CovFunc
-		/**
-		  correlation(x, y) - computes the Pearson correlation coefficient between x and y
+		  cov(x, y, [dims]) - computes the sample covariance of x and y globally or along one or more dimensions; without dims the flattened inputs must have the same number of elements
 		  - x: first values
 		  - y: second values
+		  - dims: dimension or list of dimensions to reduce (default: all elements, flattened)
 		*/
-	| CORR LPAREN expr COMMA expr RPAREN			# CorrFunc
+	| COV LPAREN expr COMMA expr (COMMA expr)? RPAREN			# CovFunc
+		/**
+		  correlation(x, y, [dims]) - computes the Pearson correlation coefficient between x and y globally or along one or more dimensions
+		  - x: first values
+		  - y: second values
+		  - dims: dimension or list of dimensions to reduce (default: all elements)
+		*/
+	| CORR LPAREN expr COMMA expr (COMMA expr)? RPAREN			# CorrFunc
 		/**
 		  append(list, item) - adds item to the end of list. To join tensors along a dimension use concatenate(...)
 		  - list: list, tensor or value to extend
@@ -1297,14 +1301,14 @@ func3:
 		  - overlay: value placed on top of base
 		  - offset: position of the overlay's low corner in base, one value per dimension
 		  - opacity: 0-1 blend amount; a number or a tensor shaped like overlay (default: 1)
-		  - mode: blend mode name for tensors, see blend() (default: "normal")
+		  - mode: blend mode name for tensors: normal, multiply, screen, overlay, soft_light, hard_light, darken, lighten, difference, exclusion, add, subtract, color_dodge, color_burn (default: "normal")
 		*/
 	| OVERLAY LPAREN expr COMMA expr COMMA expr (COMMA expr (COMMA expr)?)? RPAREN	# OverlayFunc
 		/**
-		  blend(base, top, mode, [opacity]) - blends top onto base with a blend mode, like layers in an image editor. Shapes broadcast; use overlay() to place a smaller layer at an offset. Modes: normal, multiply, screen, overlay, soft_light, hard_light, darken, lighten, difference, exclusion, add, subtract, color_dodge, color_burn
+		  blend(base, top, mode, [opacity]) - blends top onto base with a blend mode, like layers in an image editor. Shapes broadcast; use overlay() to place a smaller layer at an offset.
 		  - base: bottom layer
 		  - top: top layer
-		  - mode: blend mode name, e.g. "screen"
+		  - mode: blend mode name: normal, multiply, screen, overlay, soft_light, hard_light, darken, lighten, difference, exclusion, add, subtract, color_dodge, color_burn
 		  - opacity: 0-1 amount of the blended result; a number or a broadcastable tensor (default: 1)
 		*/
 	| BLEND LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# BlendFunc
@@ -1500,6 +1504,56 @@ func3:
 		  - smooth: value from 0 to 1; 0 uses linear interpolation, 1 uses centripetal Catmull-Rom smoothing, and intermediate values blend between them (default: 0)
 		  */
 	| RESAMPLE_CURVE LPAREN expr COMMA expr (COMMA expr)? RPAREN # ResampleCurveFunc
+		/**
+		  bezier(points, t) - evaluates a Bezier curve and returns points shaped [*t.shape, point_dimension].
+		  - points: control points shaped [control_point_count, point_dimension]
+		  - t: scalar, list, or tensor of curve parameters; values outside 0..1 extrapolate
+		  */
+	| BEZIER LPAREN expr COMMA expr RPAREN # BezierFunc
+		/**
+		  curve_distance(points, shape, [smooth]) - returns the Euclidean distance to the nearest point on a polyline for each grid point.
+		  - points: ordered curve vertices shaped [point_count, rank(shape)] in grid-index coordinates
+		  - shape: output grid dimensions
+		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
+		  */
+	| CURVE_DISTANCE LPAREN expr COMMA expr (COMMA expr)? RPAREN # CurveDistanceFunc
+		/**
+		  curve_vector(points, shape, [smooth]) - returns the vector from each grid point toward its nearest point on a polyline.
+		  - points: ordered curve vertices shaped [point_count, rank(shape)] in grid-index coordinates
+		  - shape: output grid dimensions
+		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
+		  - result shape is [*shape, rank(shape)]; vector magnitudes equal curve_distance
+		  */
+	| CURVE_VECTOR LPAREN expr COMMA expr (COMMA expr)? RPAREN # CurveVectorFunc
+		/**
+		  curve_tangent(points, shape, [smooth]) - returns the unit direction along a polyline at each grid point's nearest point.
+		  - points: ordered curve vertices shaped [point_count, rank(shape)] in grid-index coordinates
+		  - shape: output grid dimensions
+		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
+		  - result shape is [*shape, rank(shape)]; cells whose curve has no direction get a zero vector
+		  */
+	| CURVE_TANGENT LPAREN expr COMMA expr (COMMA expr)? RPAREN # CurveTangentFunc
+		/**
+		  polygon_distance(points, shape, [smooth]) - returns the signed distance from each grid point to a closed polyline, negative inside and positive outside.
+		  - points: polygon vertices shaped [point_count, 2] in grid-index coordinates; the path closes from the last vertex back to the first
+		  - shape: output grid dimensions; must be rank 2 to measure inside and outside
+		  - smooth: value from 0 to 1; 0 follows the straight edges, 1 follows a centripetal Catmull-Rom spline through the vertices, and intermediate values blend between them (default: 0)
+		  */
+	| POLYGON_DISTANCE LPAREN expr COMMA expr (COMMA expr)? RPAREN # PolygonDistanceFunc
+		/**
+		  curve_nearest(points, query, [smooth]) - returns the nearest point on a polyline for each query point, shaped like query.
+		  - points: ordered curve vertices shaped [point_count, point_dimension]
+		  - query: points to measure shaped [query_count, point_dimension]
+		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
+		  - distance to the curve is norm(result - query)
+		  */
+	| CURVE_NEAREST LPAREN expr COMMA expr (COMMA expr)? RPAREN # CurveNearestFunc
+		/**
+		  catmull_rom(points, t) - evaluates a centripetal Catmull-Rom spline through the points and returns points shaped [*t.shape, point_dimension].
+		  - points: spline vertices shaped [point_count, point_dimension] with at least two points
+		  - t: scalar, list, or tensor of curve parameters; 0 gives the first point, 1 gives the last, and values outside 0..1 extrapolate
+		  */
+	| CATMULL_ROM LPAREN expr COMMA expr RPAREN # CatmullRomFunc
 		/**
 		   gather(x, dim, indices) - gathers elements of x along dim at the given indices.
 		   - x: source tensor
@@ -2115,6 +2169,7 @@ IF: 'if';
 ELIF: 'elif';
 ELSE: 'else';
 WHILE: 'while';
+DO: 'do';
 FOR: 'for';
 IN: 'in';
 BREAK: 'break';
@@ -2222,6 +2277,13 @@ GRID_POINTS: 'grid_points';
 TRANSFORM_POINTS: 'transform_points';
 RASTERIZE_POINTS: 'rasterize_points';
 RESAMPLE_CURVE: 'resample_curve';
+BEZIER: 'bezier';
+CURVE_DISTANCE: 'curve_distance';
+CURVE_VECTOR: 'curve_vector';
+CURVE_TANGENT: 'curve_tangent';
+POLYGON_DISTANCE: 'polygon_distance';
+CURVE_NEAREST: 'curve_nearest';
+CATMULL_ROM: 'catmull_rom';
 VARIABLE: ~[0-9 \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]
 		  ~[ \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]*;
 

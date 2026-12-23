@@ -31,6 +31,16 @@ def test_while_loop():
     assert evaluate(expr_while) == 5.0
 
 
+def test_do_while_runs_body_before_checking_condition():
+    assert evaluate("i = 0; do { i = i + 1; } while (false); i") == 1.0
+    assert evaluate("i = 0; do i = i + 1; while (i < 3); i") == 3.0
+
+
+def test_do_while_continue_checks_condition():
+    expression = "i = 0; total = 0; do { i += 1; if (i < 3) continue; total += i; } while (i < 4); total"
+    assert evaluate(expression) == 7.0
+
+
 def test_recursive_function():
     expr_fib = "f(n) -> { if(n <= 1) return n; return f(n-1) + f(n-2); }; f(7)"
     assert evaluate(expr_fib) == 13.0

@@ -48,6 +48,7 @@ You can also get the node from comfy manager under the name of More math.
 - Control flow:
   - `if/elif/else`
   - `while`
+  - `do ... while`
   - `for`
   - blocks `{ ... }`
   - `return`
@@ -63,9 +64,10 @@ You can also get the node from comfy manager under the name of More math.
 
 ### Control Flow Statements
 
-- **Conditions** (`if`, `while`, ternary) are true when the value, or any of its elements, is non-zero. On a tensor the ternary picks per element instead.
+- **Conditions** (`if`, `while`, `do ... while`, ternary) are true when the value, or any of its elements, is non-zero. On a tensor the ternary picks per element instead.
 - **If/Elif/Else**: `if (condition) statement elif (condition) statement [else statement]`
 - **While Loops**: `while (condition) statement`
+- **Do-While Loops**: `do statement while (condition);` (runs the body at least once)
 - **For Loops**: `for (variable in expression) statement` or `for ([a, b] in expression) statement`
 - **Blocks**: `{ statement1; statement2; ... }`
   - New variables defined in blocks are isolated and don't leak to outer scope
@@ -100,7 +102,7 @@ You can also get the node from comfy manager under the name of More math.
   - vector math is supported,
   - lists can broadcast across tensor operations in many cases,
   - lists can be used for color triples, coordinates, kernel sizes, and permutations.
-- **Length Mismatch Handling**: Math nodes that process batched values expose `length_mismatch`; the default is `error`. `do nothing` leaves input sizes unchanged, `tile` repeats shorter inputs, and `pad` fills missing entries with zeros. Model, CLIP, and VAE nodes also expose the option for layer-count mismatches.
+- **Length Mismatch Handling**: Math nodes that process batched values expose `length_mismatch`; the default is `error`. `do nothing` leaves input sizes unchanged, `tile` repeats shorter inputs, and `pad` fills missing entries with zeros. Model, CLIP, and VAE nodes apply it to layer counts instead, and default to `pad`: `pad` merges the union of all inputs and zero-fills layers an input lacks, `do nothing` keeps only the first model's layers, `tile` repeats an input's own layers to cover the union, and `error` fails before evaluating.
 
 ## Functions
 
@@ -131,6 +133,9 @@ You can also get the node from comfy manager under the name of More math.
 - `fract(x)`: fractional part (`x - floor(x)`).
 - `sign(x)`: sign (`-1`, `0`, `1`).
 - `gamma(x)`: gamma function.
+- `erf(x)`: error function.
+- `erfc(x)`: complementary error function, `1 - erf(x)`, evaluated directly for better tail accuracy.
+- `erfinv(x)`: inverse error function.
 - `clamp(x, min, max)`: clamp to interval.
 - `step(x, edge)`: returns `1` when `x >= edge`, otherwise `0`.
 - `dist(x1, y1, x2, y2)` / `distance`: Euclidean distance between 2D points.
@@ -166,9 +171,6 @@ You can also get the node from comfy manager under the name of More math.
 - `softmax(x, [dim])`: softmax normalization.
 - `masked_softmax(logits, mask, [dim])`: softmax over nonzero mask entries; masked-out entries and fully masked slices return zero. `mask` must broadcast to `logits`; `dim` defaults to the last dimension.
 - `softmin(x, [dim])`: softmin normalization.
-- `erf(x)`: error function.
-- `erfc(x)`: complementary error function, `1 - erf(x)`, evaluated directly for better tail accuracy.
-- `erfinv(x)`: inverse error function.
 - `group_norm(x, groups, [weight], [bias], [eps])`: PyTorch GroupNorm for channel-first tensors shaped `[N, C, ...]`; `groups` must divide `C`, affine parameters are optional vectors of length `C`, and `eps` defaults to `1e-5`.
 
 #### 1.5 Logical
@@ -200,9 +202,6 @@ You can also get the node from comfy manager under the name of More math.
 - `norm(x, [p], [dims])`: p-norm globally or along one or more dimensions; `p` defaults to `2`.
 - `normalize(x, [p], [dim], [eps])`: normalize each vector along `dim` (default `-1`); defaults to L2 and clamps the divisor to `eps` (`1e-12`). List input returns a nested list; tensor input returns a tensor.
 - `cossim(a, b)` / `cosine_similarity`: cosine similarity.
-- `cov(x, y)`: sample covariance of the flattened inputs.
-- `corr(x, y)` / `correlation`: Pearson correlation.
-- `entropy(x)`: Shannon entropy of `softmax(x)` (`x` is treated as logits).
 - `flip(x, dims)`: flip selected dimensions; `dims` can be a single dimension, list, or tensor of dimensions, so multiple axes can be flipped at once.
 - `swap(tensor, dim, i1, i2)`: swap two indices along dimension `dim`.
 
@@ -219,6 +218,9 @@ You can also get the node from comfy manager under the name of More math.
 - `percentile(x, p, [dim])` / `prcnt`: percentile (`p` in `0..100`), globally or along one dimension.
 - `quantile(x, q, [dim])`: quantile (`q` in `0..1`), globally or along one dimension.
 - `moment(x, a, k)`: k-th moment around center `a`.
+- `cov(x, y, [dims])`: sample covariance globally or along one or more dimensions; without `dims` the flattened inputs must have the same number of elements.
+- `corr(x, y, [dims])` / `correlation`: Pearson correlation globally or along one or more dimensions.
+- `entropy(x)`: Shannon entropy of `softmax(x)` (`x` is treated as logits).
 - `any(x)`: `1.0` if any element is non-zero.
 - `all(x)`: `1.0` if all elements are non-zero.
 - `count(x)` / `length(x)` / `cnt(x)`: number of elements or length.
@@ -285,6 +287,7 @@ You can also get the node from comfy manager under the name of More math.
 - `pinv(x)`: inverse permutation (`result[x[i]] = i`); this is not the matrix pseudoinverse, use `inv(x, 1)` for that.
 - `singular_value_decomposition(x,[full_matrices])`/`svd`: singular value decomposition.
 - `diagonal_matrix(x,shape,[offset],[dim1],[dim2])` / `diag`: create a diagonal matrix from a vector. The diagonal can be offset from the main diagonal using the `offset` parameter. The `dim1` and `dim2` parameters specify which dimensions to use for the diagonal.
+
 #### 2.6 Mapping / Sampling
 - `map(tensor, c1, ...)`: coordinate remapping via `grid_sample`.
   - supports up to `3` coordinate inputs,
@@ -472,7 +475,15 @@ ___
 - `grid_points(shape)` - returns every row-major grid coordinate as a float tensor shaped `[product(shape), rank(shape)]`.
 - `transform_points(points, matrix)` - applies an affine homogeneous matrix to points shaped `[point_count, point_dimension]`. Uses column-vector matrix convention; translation is in the matrix's last column. A 2D matrix has rows `[v1, v2, tx]`, `[v3, v4, ty]`, `[0, 0, 1]`.
 - `rasterize_points(points, shape, [values])` - rounds grid-index coordinates to nearest cells and sums values into a float field shaped like `shape`. Values default to one per point; out-of-bounds points are ignored.
+- `curve_distance(points, shape, [smooth])` - returns the Euclidean distance from each grid cell to the nearest point on an ordered polyline. Vertices use grid-index coordinates. `smooth` defaults to 0 for the straight polyline; 1 follows a centripetal Catmull-Rom spline through the vertices, with intermediate values blending between the two.
+- `curve_vector(points, shape, [smooth])` - returns vectors from each grid cell toward its nearest point on an ordered polyline, shaped `[*shape, rank(shape)]`. Vector magnitude equals `curve_distance`; vertices use grid-index coordinates and `smooth` behaves as in `curve_distance`.
+- `curve_tangent(points, shape, [smooth])` - returns the unit direction along the polyline at each grid cell's nearest point, shaped `[*shape, rank(shape)]`. Cells whose curve has no direction get a zero vector. `smooth` behaves as in `curve_distance`.
+- `curve_nearest(points, query, [smooth])` - returns the nearest point on the polyline for each row of `query` shaped `[query_count, point_dimension]`. The distance to the curve is `norm(result - query)` and `smooth` behaves as in `curve_distance`.
+- `polygon_distance(points, shape, [smooth])` - signed distance from each grid cell to a closed polyline, negative inside and positive outside. Vertices use grid-index coordinates, the path closes from the last vertex back to the first, and `shape` must be rank 2 to measure inside and outside. `smooth` rounds the closed path.
+- On CUDA, these functions size query batches from currently free VRAM, reserving half for other allocations; they process all segments together within each batch.
 - `resample_curve(points, count, [smooth])` - resamples an ordered point path to `count` evenly spaced arc-length samples. `smooth` defaults to 0 for linear interpolation; 1 uses centripetal Catmull-Rom smoothing, with intermediate values blending between the two.
+- `bezier(points, t)` - evaluates a Bézier curve from control points shaped `[control_point_count, point_dimension]`; `t` can be a scalar, list, or tensor, and the result shape is `[*t.shape, point_dimension]`. Values outside `0..1` extrapolate.
+- `catmull_rom(points, t)` - evaluates the same centripetal Catmull-Rom spline that `resample_curve` smooths with, at `t` values where `0` gives the first point and `1` gives the last; values outside `0..1` extrapolate. `t` can be a scalar, list, or tensor, and the result shape is `[*t.shape, point_dimension]`.
 - `coordinates(shape, dim, [dtype])` / `coords` - axis-aligned gradient yielding the index coordinate along `dim`. The optional dtype template supplies the output dtype; defaults to float32.
 
 
@@ -485,10 +496,17 @@ ___
 - `stack_clear(id)`: clear stack slot.
 - `stack_has(id)`: check whether slot exists and is non-empty.
 
-### 13) Dictionary 
+### 13) Dictionary
  - `add_key(dict, key, value)` - add a key-value pair to a dictionary.
  - `remove_key(dict, key)` / `rm_key` - remove a key-value pair from a dictionary.
  - `keys(dict)` - returns a list of dictionary keys in insertion order.
+ - `get_changed_keys(dict)` / `changed_keys` - keys modified or added since the baseline.
+ - `get_added_keys(dict)` / `added_keys` - keys added since the baseline.
+ - `get_removed_keys(dict)` / `removed_keys` - keys removed since the baseline.
+ - `get_unchanged_keys(dict)` / `unchanged_keys` - keys unchanged since the baseline.
+ - `enable_tracking(dict)` / `track_on` - enable change tracking and return the dict.
+ - `disable_tracking(dict)` / `track_off` - disable change tracking and return the dict.
+ - `reset_tracking(dict)` / `track_reset` - reset the tracking state and return the dict.
 
 ## Variables
 

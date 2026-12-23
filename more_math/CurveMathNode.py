@@ -8,8 +8,56 @@ from comfy_api.latest import io
 
 from .helper_functions import generate_dim_variables, set_f_variables, set_v_variables, normalize_to_common_shape, parse_expr
 from .ParseTree import MrmthParseTree
+from .Parser.Func import FunctionValue, NativeFunction
 from .Parser.UnifiedMathVisitor import UnifiedMathVisitor
 from .Stack import MrmthStack
+
+
+def _curve_function(curve):
+    def sample(x):
+        if isinstance(x, torch.Tensor):
+            values = curve.interp_array(x.detach().cpu().numpy())
+            return torch.as_tensor(values, dtype=torch.float64, device=x.device)
+        xs = np.asarray(x, dtype=np.float64)
+        if xs.ndim == 0:
+            return curve.interp(float(xs))
+        return torch.as_tensor(curve.interp_array(xs), dtype=torch.float64)
+
+    return NativeFunction(1, sample)
+
+
+def _zero_function(x):
+    if isinstance(x, torch.Tensor):
+        return torch.zeros_like(x)
+    return 0.0
+
+
+def _curve_function_variables(curves, F, x):
+    variables = generate_dim_variables(x)
+    variables.update({
+        key: _curve_function(curve)
+        for key, curve in curves.items()
+    })
+
+    zero = NativeFunction(1, _zero_function)
+    aliases = ("a", "b", "c", "d")
+    for index, alias in enumerate(aliases):
+        variables[alias] = variables.get(f"V{index}", zero)
+
+    curve_values = [variables[key] for key in curves]
+    variables["V"] = curve_values
+    variables["Vcnt"] = float(len(curve_values))
+    variables["V_count"] = float(len(curve_values))
+
+    set_f_variables(variables, F)
+    variables.update({
+        "w": variables.get("F0", 0.0),
+        "x": variables.get("F1", 0.0),
+        "y": variables.get("F2", 0.0),
+        "z": variables.get("F3", 0.0),
+        "X": x,
+    })
+    return variables
 
 
 def _variables(V, F, x=None):
@@ -110,7 +158,39 @@ class CurveFunctionExecutor(CurveInput):
             name: torch.tensor(curve.interp_array(flat_xs), dtype=torch.float64, device="cpu")
             for name, curve in self.curves.items()
         }
-        result = _visit_expression(self.expression, values, self.F, x_tensor.shape, self.stack, x_tensor)
+        result = _visit_expression(
+            self.expression,
+            values,
+            self.F,
+            x_tensor.shape,
+            self.stack,
+            x_tensor,
+        )
+        result = _result_tensor(result, x_tensor.shape, "Curve function expression").numpy()
+        return result.reshape(xs.shape)
+
+
+class CurveObjectMathExecutor(CurveFunctionExecutor):
+    """Curve whose expression operates on its input curves as functions."""
+
+    def _evaluate(self, xs):
+        xs = np.asarray(xs, dtype=np.float64)
+        flat_xs = xs.reshape(-1)
+        if flat_xs.size == 0:
+            return np.empty_like(xs)
+
+        x_tensor = torch.tensor(flat_xs, dtype=torch.float64, device="cpu")
+        tree = parse_expr(self.expression) if isinstance(self.expression, str) else self.expression
+        visitor = UnifiedMathVisitor(
+            _curve_function_variables(self.curves, self.F, x_tensor),
+            x_tensor.shape,
+            torch.device("cpu"),
+            state_storage=self.stack,
+            allow_function_result=True,
+        )
+        result = visitor.visit(tree)
+        if isinstance(result, FunctionValue):
+            result = visitor.invoke_function(result, [x_tensor], tree)
         result = _result_tensor(result, x_tensor.shape, "Curve function expression").numpy()
         return result.reshape(xs.shape)
 
@@ -141,23 +221,34 @@ class CurveMathNode(io.ComfyNode):
                         max=50,
                     ),
                 ),
-                io.MultiType.Input(
-                    io.String.Input("points_expression", default="V0", multiline=False),
-                    types=[io.String, MrmthParseTree],
-                    tooltip="Expression applied to the control-point arrays V0, V1, ...; each is an [N, 2] tensor of [x, y] rows, so math on it moves x too. X is V0's x column. Use the size-mismatch dropdown to handle different point counts.",
-                ),
-                io.MultiType.Input(
-                    io.String.Input("function_expression", default="V0", multiline=False),
-                    types=[io.String, MrmthParseTree],
-                    tooltip="Expression applied to the evaluated curve values V0, V1, ... sampled at X. Lowercase x is the F1 input, uppercase X is the sample positions. Warning: it runs again on every sample, so avoid stateful functions like stack_push and stack_pop here.",
-                ),
-                io.Combo.Input(
-                    id="length_mismatch",
-                    options=["do nothing", "error", "tile", "pad", "interpolate"],
-                    display_name="on size mismatch",
-                    default="error",
-                    tooltip="How to handle different control-point counts. Tile and pad treat the control points as plain [N, 2] tensors, so the x column is tiled or padded along with y; interpolate resamples every curve at the union of their control-point x positions.",
-                ),
+                io.DynamicCombo.Input("mode", options=[
+                    io.DynamicCombo.Option("decomposed", [
+                        io.MultiType.Input(
+                            io.String.Input("points_expression", default="V0", multiline=False),
+                            types=[io.String, MrmthParseTree],
+                            tooltip="Expression applied to the control-point arrays V0, V1, ...; each is an [N, 2] tensor of [x, y] rows, so math on it moves x too. X is V0's x column.",
+                        ),
+                        io.MultiType.Input(
+                            io.String.Input("function_expression", default="V0", multiline=False),
+                            types=[io.String, MrmthParseTree],
+                            tooltip="Expression applied to the evaluated curve values V0, V1, ... sampled at X. Lowercase x is the F1 input, uppercase X is the sample positions. Warning: it runs again on every sample, so avoid stateful functions like stack_push and stack_pop here.",
+                        ),
+                        io.Combo.Input(
+                            id="length_mismatch",
+                            options=["do nothing", "error", "tile", "pad", "interpolate"],
+                            display_name="on size mismatch",
+                            default="error",
+                            tooltip="How to handle different control-point counts. Tile and pad treat the control points as plain [N, 2] tensors; interpolate resamples at the union of their control-point x positions.",
+                        ),
+                    ]),
+                    io.DynamicCombo.Option("function", [
+                        io.MultiType.Input(
+                            io.String.Input("expression", default="V0", multiline=False),
+                            types=[io.String, MrmthParseTree],
+                            tooltip="Expression over V0, V1, ... as callable curve functions. Use V0(X) to sample a curve; function arithmetic is lifted pointwise. The output is sampled lazily at the union of input knots.",
+                        ),
+                    ]),
+                ]),
                 io.Boolean.Input(
                     id="remember_stack",
                     default=False,
@@ -173,7 +264,7 @@ class CurveMathNode(io.ComfyNode):
         )
 
     @classmethod
-    def execute(cls, V, F, points_expression, function_expression, remember_stack=False, stack=None, length_mismatch="error"):
+    def execute(cls, V, F, mode, remember_stack=False, stack=None):
         work_stack = {} if stack is None else (stack if remember_stack else copy.deepcopy(stack))
         curves = {
             key: CurveInput.from_raw(curve)
@@ -183,6 +274,25 @@ class CurveMathNode(io.ComfyNode):
         if "V0" not in curves:
             raise ValueError("Curve math requires a connected V0 curve input")
 
+        mode_name = mode["mode"]
+        if mode_name == "function":
+            knots = _union_knots(curves)
+            control_points = [(float(x), 0.0) for x in knots]
+            output_curve = CurveObjectMathExecutor(
+                curves,
+                control_points,
+                mode["expression"],
+                F,
+                work_stack,
+                _interpolation_name(curves["V0"]),
+            )
+            return (output_curve, work_stack)
+        if mode_name != "decomposed":
+            raise ValueError(f"Unknown curve math mode: {mode_name!r}")
+
+        points_expression = mode["points_expression"]
+        function_expression = mode["function_expression"]
+        length_mismatch = mode["length_mismatch"]
         points = {key: _curve_points(curve) for key, curve in curves.items()}
         original_v0_points = points["V0"]
         if length_mismatch == "error":
@@ -203,7 +313,14 @@ class CurveMathNode(io.ComfyNode):
             normalized_points = normalize_to_common_shape(*(points[key] for key in point_keys), mode=length_mismatch)
             points = dict(zip(point_keys, normalized_points))
 
-        result = _visit_expression(points_expression, points, F, points["V0"].shape, work_stack, points["V0"][:, :1])
+        result = _visit_expression(
+            points_expression,
+            points,
+            F,
+            points["V0"].shape,
+            work_stack,
+            points["V0"][:, :1],
+        )
         result = torch.as_tensor(result, dtype=torch.float64, device="cpu")
         if result.ndim != 2 or result.shape[1] != 2:
             raise ValueError(f"Control-points expression must return an [N, 2] tensor, got {tuple(result.shape)}")

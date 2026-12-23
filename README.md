@@ -33,6 +33,7 @@ You can also get the node from comfy manager under the name of More math.
   - recursion is allowed, so be careful.
 - Function values support pointwise arithmetic and unary math: `f + g`, `f * 2`, and `sin(f)` create new functions. Combining functions with values, lists, or tensors also gives a function, so call it before using reductions; text is the one operand a function cannot be combined with. Function operands must have matching argument counts. For example, `compose = (f, g) -> (x) -> f(g(x))` defines function composition.
 - Any expression that evaluates to a function can be called: `(f + g)(x)`, `fs[0](x)`, `f(1)(2)`. Calling anything else reports that it is not callable.
+- Curve Math has two modes. **Decomposed** applies separate expressions to `[N, 2]` control points and sampled values. **Function** treats `V0`, `V1`, ... as callable curves, so expressions can compose them (`V0(V1(X))`), combine them (`V0 + V1`), or return a lambda such as `(x) -> sin(x)` as the output curve. Function mode samples its displayed control points at the union of the input curves' knots.
 - Custom variables `varname=expression;`
   - can be used later in the same expression chain,
   - compound assignments are supported: `+=`, `-=`, `*=`, `/=`, `%=`.

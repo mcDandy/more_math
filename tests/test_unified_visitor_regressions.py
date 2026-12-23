@@ -22,6 +22,26 @@ def _visit(expression, variables):
     return UnifiedMathVisitor(variables).visit(parse_expr(expression))
 
 
+def _curve_math(V, F, points_expression, function_expression, remember_stack=False, stack=None, length_mismatch="error"):
+    mode = {
+        "mode": "decomposed",
+        "points_expression": points_expression,
+        "function_expression": function_expression,
+        "length_mismatch": length_mismatch,
+    }
+    return CurveMathNode.execute(V, F, mode, remember_stack=remember_stack, stack=stack)
+
+
+def _curve_function_math(V, F, expression, remember_stack=False, stack=None):
+    return CurveMathNode.execute(
+        V,
+        F,
+        {"mode": "function", "expression": expression},
+        remember_stack=remember_stack,
+        stack=stack,
+    )
+
+
 def test_tracked_dict_arithmetic_preserves_original_baseline():
     values = {
         "changed": torch.tensor([1.0, 2.0]),
@@ -150,18 +170,92 @@ class UnregisteredCurve(CurveInput):
 
 def test_curve_math_applies_function_expression_at_each_evaluation():
     curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
-    result, _ = CurveMathNode.execute({"V0": curve}, {"F0": 2.0}, "V0", "V0 * F0 + X")
+    result, _ = _curve_math({"V0": curve}, {"F0": 2.0}, "V0", "V0 * F0 + X")
 
     assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [0.0, 1.5, 3.0])
     assert result.points == [(0.0, 0.0), (1.0, 3.0)]
 
 
+def test_curve_math_exposes_float_inputs_as_aliases_and_stacked_count():
+    curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+    result, _ = _curve_math({"V0": curve}, {"F0": 2.0, "F1": 0.5}, "V0", "V0 * w + x + Fcnt")
+
+    assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [2.5, 3.5, 4.5])
+
+    result, _ = _curve_math({"V0": curve}, {"F0": None, "F1": None}, "V0", "w + x + y + z")
+
+    assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [0.0, 0.0, 0.0])
+
+
 def test_curve_math_combines_autogrowing_curve_inputs():
     first = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
     second = CurveInput.from_raw({"points": [(0.0, 1.0), (1.0, 0.0)], "interpolation": "linear"})
-    result, _ = CurveMathNode.execute({"V0": first, "V1": second}, {}, "V0", "V0 + V1")
+    result, _ = _curve_math({"V0": first, "V1": second}, {}, "V0", "V0 + V1")
 
     assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [1.0, 1.0, 1.0])
+
+
+def test_curve_function_mode_operates_on_curves_as_functions():
+    first = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+    second = CurveInput.from_raw({"points": [(0.0, 1.0), (1.0, 0.0)], "interpolation": "linear"})
+
+    result, _ = _curve_function_math({"V0": first, "V1": second}, {}, "V0 + V1")
+    assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [1.0, 1.0, 1.0])
+    assert result.points == [(0.0, 1.0), (1.0, 1.0)]
+
+    result, _ = _curve_function_math({"V0": first, "V1": second}, {}, "V0(V1(X))")
+    assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [1.0, 0.5, 0.0])
+
+
+def test_curve_function_mode_calls_computed_callees():
+    curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+
+    result, _ = _curve_function_math({"V0": curve}, {}, "(V0 * 2)(X)")
+
+    assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [0.0, 1.0, 2.0])
+
+    result, _ = _curve_function_math({"V0": curve}, {}, "V[0](X)")
+
+    assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [0.0, 0.5, 1.0])
+
+
+def test_curve_function_mode_broadcasts_single_value_operands():
+    curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+
+    result, _ = _curve_function_math({"V0": curve}, {}, "V0 + [1]")
+
+    assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [1.0, 1.5, 2.0])
+
+
+def test_curve_function_mode_uses_union_knots_without_control_point_mismatch():
+    first = CurveInput.from_raw({"points": [(0.0, 0.0), (0.5, 1.0), (1.0, 0.0)], "interpolation": "linear"})
+    second = CurveInput.from_raw({"points": [(0.0, 1.0), (1.0, 1.0)], "interpolation": "linear"})
+
+    result, _ = _curve_function_math({"V0": first, "V1": second}, {}, "V0 + V1")
+
+    assert result.points == [(0.0, 1.0), (0.5, 2.0), (1.0, 1.0)]
+
+
+def test_curve_math_schema_declares_two_conditional_modes():
+    schema = CurveMathNode.define_schema()
+    schema.validate()
+    mode = next(input for input in schema.inputs if input.id == "mode")
+
+    assert [option.key for option in mode.options] == ["decomposed", "function"]
+    assert [input.id for input in mode.options[0].inputs] == [
+        "points_expression",
+        "function_expression",
+        "length_mismatch",
+    ]
+    assert [input.id for input in mode.options[1].inputs] == ["expression"]
+
+
+def test_curve_math_can_return_a_lambda_as_its_curve():
+    curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+
+    result, _ = _curve_function_math({"V0": curve}, {}, "(t) -> sin(t)")
+
+    assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [0.0, math.sin(0.5), math.sin(1.0)])
 
 
 @pytest.mark.parametrize(
@@ -176,7 +270,7 @@ def test_curve_math_combines_autogrowing_curve_inputs():
 def test_curve_math_handles_different_point_counts(length_mismatch, expected_points):
     first = CurveInput.from_raw({"points": [(0.0, 0.0), (0.5, 1.0), (1.0, 2.0)], "interpolation": "linear"})
     second = CurveInput.from_raw({"points": [(0.0, 10.0), (1.0, 50.0)], "interpolation": "linear"})
-    result, _ = CurveMathNode.execute(
+    result, _ = _curve_math(
         {"V0": first, "V1": second}, {}, "V1", "V0", length_mismatch=length_mismatch
     )
 
@@ -187,7 +281,7 @@ def test_curve_math_interpolation_uses_union_of_all_curve_knots():
     first = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 10.0)], "interpolation": "linear"})
     second = CurveInput.from_raw({"points": [(0.25, 20.0), (0.75, 40.0)], "interpolation": "linear"})
     third = CurveInput.from_raw({"points": [(0.6, 60.0), (0.9, 90.0)], "interpolation": "linear"})
-    result, _ = CurveMathNode.execute(
+    result, _ = _curve_math(
         {"V0": first, "V1": second, "V2": third}, {}, "V1", "V0", length_mismatch="interpolate"
     )
 
@@ -209,13 +303,13 @@ def test_curve_math_errors_on_different_point_counts_by_default():
     second = CurveInput.from_raw({"points": [(0.0, 1.0), (0.5, 0.5), (1.0, 0.0)], "interpolation": "linear"})
 
     with pytest.raises(ValueError, match="Curve control-point count mismatch"):
-        CurveMathNode.execute({"V0": first, "V1": second}, {}, "V0", "V0")
+        _curve_math({"V0": first, "V1": second}, {}, "V0", "V0")
 
 
 def test_curve_math_rebuilds_v0_after_size_mismatch_normalization():
     first = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
     second = CurveInput.from_raw({"points": [(0.0, 1.0), (0.5, 0.5), (1.0, 0.0)], "interpolation": "linear"})
-    result, _ = CurveMathNode.execute(
+    result, _ = _curve_math(
         {"V0": first, "V1": second}, {}, "V0", "V0", length_mismatch="pad"
     )
 
@@ -225,7 +319,7 @@ def test_curve_math_rebuilds_v0_after_size_mismatch_normalization():
 
 def test_curve_math_edits_control_points_before_function_evaluation():
     curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
-    result, _ = CurveMathNode.execute(
+    result, _ = _curve_math(
         {"V0": curve},
         {},
         "transform_points(V0, [[1, 0, 0], [0, 2, 0], [0, 0, 1]])",
@@ -238,8 +332,8 @@ def test_curve_math_edits_control_points_before_function_evaluation():
 
 def test_curve_math_output_chains_into_another_curve_math_node():
     curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
-    first, _ = CurveMathNode.execute({"V0": curve}, {}, "V0 * 2", "V0")
-    second, _ = CurveMathNode.execute({"V0": first}, {}, "V0 * 3", "V0")
+    first, _ = _curve_math({"V0": curve}, {}, "V0 * 2", "V0")
+    second, _ = _curve_math({"V0": first}, {}, "V0 * 3", "V0")
 
     assert second.points == [(0.0, 0.0), (6.0, 6.0)]
     assert np.allclose(second.interp_array(np.array([0.0, 3.0, 6.0])), [0.0, 3.0, 6.0])
@@ -247,7 +341,7 @@ def test_curve_math_output_chains_into_another_curve_math_node():
 
 def test_curve_math_rebuilds_unknown_curve_types():
     curve = UnregisteredCurve([(0.0, 0.0), (1.0, 1.0)])
-    result, _ = CurveMathNode.execute({"V0": curve}, {}, "V0 * 2", "V0")
+    result, _ = _curve_math({"V0": curve}, {}, "V0 * 2", "V0")
 
     assert result.interpolation == "monotone_cubic"
     assert result.points == [(0.0, 0.0), (2.0, 2.0)]
@@ -255,7 +349,7 @@ def test_curve_math_rebuilds_unknown_curve_types():
 
 def test_curve_math_points_expression_exposes_x_column():
     curve = CurveInput.from_raw({"points": [(0.0, 2.0), (1.0, 4.0)], "interpolation": "linear"})
-    result, _ = CurveMathNode.execute({"V0": curve}, {}, "V0 * (1 + X)", "V0")
+    result, _ = _curve_math({"V0": curve}, {}, "V0 * (1 + X)", "V0")
 
     assert result.points == [(0.0, 2.0), (2.0, 8.0)]
 
@@ -264,13 +358,13 @@ def test_curve_math_stack_off_gives_every_node_run_the_input_stack():
     curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
     input_stack = {}
 
-    first, first_stack = CurveMathNode.execute({"V0": curve}, {}, "V0", "stack_push(0, V0); V0", stack=input_stack)
+    first, first_stack = _curve_math({"V0": curve}, {}, "V0", "stack_push(0, V0); V0", stack=input_stack)
     first.interp_array(np.array([0.5]))
 
     assert input_stack == {}
     assert len(first_stack[0]) == 1
 
-    second, _ = CurveMathNode.execute({"V0": curve}, {}, "V0", "stack_has(0)", stack=input_stack)
+    second, _ = _curve_math({"V0": curve}, {}, "V0", "stack_has(0)", stack=input_stack)
     assert np.allclose(second.interp_array(np.array([0.5])), 0.0)
 
 
@@ -278,7 +372,7 @@ def test_curve_math_stack_on_gives_each_node_run_the_previous_runs_stack():
     curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
     input_stack = {}
 
-    first, first_stack = CurveMathNode.execute(
+    first, first_stack = _curve_math(
         {"V0": curve}, {}, "V0", "stack_push(0, V0); V0", remember_stack=True, stack=input_stack
     )
     first.interp_array(np.array([0.5]))
@@ -286,14 +380,14 @@ def test_curve_math_stack_on_gives_each_node_run_the_previous_runs_stack():
     assert first_stack is input_stack
     assert len(input_stack[0]) == 1
 
-    second, _ = CurveMathNode.execute({"V0": curve}, {}, "V0", "stack_has(0)", remember_stack=True, stack=input_stack)
+    second, _ = _curve_math({"V0": curve}, {}, "V0", "stack_has(0)", remember_stack=True, stack=input_stack)
     assert np.allclose(second.interp_array(np.array([0.5])), 1.0)
 
 
 def test_curve_math_interpolate_merges_near_duplicate_knots():
     first = CurveInput.from_raw({"points": [(0.0, 0.0), (0.5, 5.0), (1.0, 10.0)], "interpolation": "linear"})
     second = CurveInput.from_raw({"points": [(0.0, 1.0), (0.5 + 1e-12, 2.0), (1.0, 3.0)], "interpolation": "linear"})
-    result, _ = CurveMathNode.execute(
+    result, _ = _curve_math(
         {"V0": first, "V1": second}, {}, "V0", "V0", length_mismatch="interpolate"
     )
 

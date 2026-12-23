@@ -6,7 +6,7 @@ import torch
 from comfy_api.input import CurveInput, LinearCurve, MonotoneCubicCurve
 from comfy_api.latest import io
 
-from .helper_functions import generate_dim_variables, get_f_variable, set_v_variables, normalize_to_common_shape, parse_expr
+from .helper_functions import generate_dim_variables, set_f_variables, set_v_variables, normalize_to_common_shape, parse_expr
 from .ParseTree import MrmthParseTree
 from .Parser.UnifiedMathVisitor import UnifiedMathVisitor
 from .Stack import MrmthStack
@@ -20,20 +20,13 @@ def _variables(V, F, x=None):
         variables[alias] = V.get(f"V{index}", zero)
 
     set_v_variables(variables, V)
-
-    f_values = {key: value if value is not None else 0.0 for key, value in F.items()}
-    variables.update(f_values)
+    set_f_variables(variables, F)
     variables.update({
-        "w": f_values.get("F0", 0.0),
-        "x": f_values.get("F1", 0.0),
-        "y": f_values.get("F2", 0.0),
-        "z": f_values.get("F3", 0.0),
+        "w": variables.get("F0", 0.0),
+        "x": variables.get("F1", 0.0),
+        "y": variables.get("F2", 0.0),
+        "z": variables.get("F3", 0.0),
     })
-    f_stacked, f_count = get_f_variable(f_values)
-    if f_stacked is not None:
-        variables["F"] = f_stacked
-    variables["Fcnt"] = float(f_count)
-    variables["F_count"] = float(f_count)
 
     if x is not None:
         variables["X"] = x

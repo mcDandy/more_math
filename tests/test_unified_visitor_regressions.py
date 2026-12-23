@@ -130,7 +130,21 @@ def test_any_expression_can_be_called():
     assert _visit("f = (x) -> (x) -> x * 3; f(2)(5)", {}) == 15
 
 
-@pytest.mark.parametrize("call", ("(1 + 2)(3)", "sin(0.5)(2)"))
+def test_calls_compose_with_indexing_and_operators():
+    assert _visit("f = (x) -> [x, x + 1]; f(2)[1]", {}) == 3
+    assert _visit("f = (x) -> [x, x + 1, x + 2]; f(1)[0:2]", {}) == [1, 2]
+    assert _visit("f = (x) -> x + 1; f(2) ^ 2", {}) == 9
+    assert _visit("f = (x) -> (x) -> (x) -> x + 1; f(1)(2)(3)", {}) == 4
+    assert _visit("f = () -> (x) -> x * 5; f()(2)", {}) == 10
+    assert _visit("fs = [(x) -> x * 2]; fs[0](fs[0](1))", {}) == 4
+
+
+def test_functions_can_be_called_inside_control_flow():
+    assert _visit("f = (x) -> x * 2; total = 0; for (i in [1, 2, 3]) total = total + f(i); total", {}) == 12
+    assert _visit("f = (x) -> x; n = 0; while (f(n) < 3) n = n + 1; n", {}) == 3
+
+
+@pytest.mark.parametrize("call", ("(1 + 2)(3)", "5(1)", "true(1)", '"text"(1)', "abs(-2)(1)"))
 def test_computed_callee_must_be_callable(call):
     with pytest.raises(ValueError, match="is not callable"):
         _visit(call, {})
@@ -225,6 +239,36 @@ def test_curve_function_mode_broadcasts_single_value_operands():
     result, _ = _curve_function_math({"V0": curve}, {}, "V0 + [1]")
 
     assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [1.0, 1.5, 2.0])
+
+
+def test_curve_function_mode_curve_fulfils_the_curve_input_interface():
+    curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+
+    result, _ = _curve_function_math({"V0": curve}, {}, "V0 * 2")
+
+    assert result.interp(0.25) == 0.5
+    assert np.allclose(result.to_lut(3), [0.0, 1.0, 2.0])
+    assert result.interpolation == "linear"
+
+
+def test_curve_function_mode_uses_zero_functions_for_missing_curves():
+    curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+
+    result, _ = _curve_function_math({"V0": curve}, {}, "a(X) + b(X)")
+
+    assert np.allclose(result.interp_array(np.array([0.0, 0.5, 1.0])), [0.0, 0.5, 1.0])
+
+
+def test_curve_function_mode_reports_argument_count_errors():
+    curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+
+    result, _ = _curve_function_math({"V0": curve}, {}, "(x, y) -> x + y")
+    with pytest.raises(ValueError, match="Lambda expects 2 arguments"):
+        result.interp_array(np.array([0.5]))
+
+    result, _ = _curve_function_math({"V0": curve}, {}, "V0(1, 2)")
+    with pytest.raises(ValueError, match="Function expects 1 arguments"):
+        result.interp_array(np.array([0.5]))
 
 
 def test_curve_function_mode_uses_union_knots_without_control_point_mismatch():

@@ -42,6 +42,16 @@ def test_keeps_side_effects():
     assert result == 5 and stack[1] == [7] and "1" in out
 
 
+def test_keeps_effectful_calls_of_computed_callees():
+    stack = {}
+    result, out, text = run("((t) -> stack_push(0, t))(2); 9", stack=stack)
+    assert result == 9 and len(stack[0]) == 1
+
+
+def test_computed_callees_survive_optimization():
+    same_as_unoptimized("f = (x) -> x * 2; unused = 1 + 1; (f + f)(3)")
+
+
 def test_keeps_variables_read_by_called_functions():
     text = same_as_unoptimized("p = V0 * 2; q = V0 * 9; f() -> p + 1; f()", {"V0": torch.ones(2)})
     assert "p=V0*2" in text and "q=" not in text

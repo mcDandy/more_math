@@ -299,6 +299,11 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#CallExp.
+    def visitCallExp(self, ctx:MathExprParser.CallExpContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#IndexExp.
     def visitIndexExp(self, ctx:MathExprParser.IndexExpContext):
         return self.visitChildren(ctx)
@@ -456,11 +461,6 @@ class MathExprVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by MathExprParser#DictExp.
     def visitDictExp(self, ctx:MathExprParser.DictExpContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by MathExprParser#CallExp.
-    def visitCallExp(self, ctx:MathExprParser.CallExpContext):
         return self.visitChildren(ctx)
 
 

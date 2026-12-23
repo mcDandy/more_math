@@ -530,6 +530,15 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#CallExp.
+    def enterCallExp(self, ctx:MathExprParser.CallExpContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CallExp.
+    def exitCallExp(self, ctx:MathExprParser.CallExpContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#IndexExp.
     def enterIndexExp(self, ctx:MathExprParser.IndexExpContext):
         pass
@@ -815,15 +824,6 @@ class MathExprListener(ParseTreeListener):
 
     # Exit a parse tree produced by MathExprParser#DictExp.
     def exitDictExp(self, ctx:MathExprParser.DictExpContext):
-        pass
-
-
-    # Enter a parse tree produced by MathExprParser#CallExp.
-    def enterCallExp(self, ctx:MathExprParser.CallExpContext):
-        pass
-
-    # Exit a parse tree produced by MathExprParser#CallExp.
-    def exitCallExp(self, ctx:MathExprParser.CallExpContext):
         pass
 
 

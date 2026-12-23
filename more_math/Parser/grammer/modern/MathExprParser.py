@@ -42,16 +42,16 @@ def serializedATN():
         1,26,1,26,1,26,1,26,1,26,1,26,5,26,374,8,26,10,26,12,26,377,9,26,
         1,27,1,27,1,27,1,27,1,27,3,27,384,8,27,1,28,1,28,1,28,1,28,1,28,
         1,28,1,28,1,28,1,28,3,28,395,8,28,1,29,1,29,1,29,1,29,1,29,1,29,
-        1,29,1,29,5,29,405,8,29,10,29,12,29,408,9,29,1,29,1,29,5,29,412,
-        8,29,10,29,12,29,415,9,29,1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,
+        1,29,1,29,5,29,405,8,29,10,29,12,29,408,9,29,1,29,1,29,1,29,1,29,
+        1,29,3,29,415,8,29,1,29,5,29,418,8,29,10,29,12,29,421,9,29,1,30,
         1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,
-        1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,3,30,447,8,30,1,31,
+        1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,1,30,
+        1,30,1,30,1,30,3,30,453,8,30,1,31,1,31,1,31,1,31,1,31,1,31,1,31,
         1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,
-        1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,
-        1,31,1,31,1,31,1,31,1,31,5,31,481,8,31,10,31,12,31,484,9,31,3,31,
-        486,8,31,1,31,1,31,1,31,3,31,491,8,31,1,31,1,31,1,31,1,31,3,31,497,
-        8,31,1,31,1,31,1,31,1,31,3,31,503,8,31,1,32,1,32,1,32,5,32,508,8,
-        32,10,32,12,32,511,9,32,1,33,1,33,1,33,1,33,1,34,1,34,1,34,1,34,
+        1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,1,31,5,31,
+        487,8,31,10,31,12,31,490,9,31,3,31,492,8,31,1,31,1,31,1,31,3,31,
+        497,8,31,1,31,1,31,1,31,1,31,3,31,503,8,31,1,32,1,32,1,32,5,32,508,
+        8,32,10,32,12,32,511,9,32,1,33,1,33,1,33,1,33,1,34,1,34,1,34,1,34,
         1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,
         1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,
         1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,1,34,
@@ -265,7 +265,7 @@ def serializedATN():
         30,255,1,0,0,0,32,258,1,0,0,0,34,261,1,0,0,0,36,271,1,0,0,0,38,275,
         1,0,0,0,40,280,1,0,0,0,42,290,1,0,0,0,44,296,1,0,0,0,46,310,1,0,
         0,0,48,330,1,0,0,0,50,344,1,0,0,0,52,364,1,0,0,0,54,383,1,0,0,0,
-        56,394,1,0,0,0,58,396,1,0,0,0,60,446,1,0,0,0,62,502,1,0,0,0,64,504,
+        56,394,1,0,0,0,58,396,1,0,0,0,60,452,1,0,0,0,62,502,1,0,0,0,64,504,
         1,0,0,0,66,512,1,0,0,0,68,1182,1,0,0,0,70,1840,1,0,0,0,72,2404,1,
         0,0,0,74,2461,1,0,0,0,76,2495,1,0,0,0,78,2691,1,0,0,0,80,2991,1,
         0,0,0,82,86,3,2,1,0,83,86,3,4,2,0,84,86,3,14,7,0,85,82,1,0,0,0,85,
@@ -363,44 +363,44 @@ def serializedATN():
         395,3,56,28,0,389,390,5,285,0,0,390,395,5,333,0,0,391,392,5,286,
         0,0,392,395,5,333,0,0,393,395,3,54,27,0,394,385,1,0,0,0,394,387,
         1,0,0,0,394,389,1,0,0,0,394,391,1,0,0,0,394,393,1,0,0,0,395,57,1,
-        0,0,0,396,397,6,29,-1,0,397,398,3,62,31,0,398,413,1,0,0,0,399,400,
-        10,2,0,0,400,401,5,308,0,0,401,406,3,60,30,0,402,403,5,305,0,0,403,
+        0,0,0,396,397,6,29,-1,0,397,398,3,62,31,0,398,419,1,0,0,0,399,400,
+        10,3,0,0,400,401,5,308,0,0,401,406,3,60,30,0,402,403,5,305,0,0,403,
         405,3,60,30,0,404,402,1,0,0,0,405,408,1,0,0,0,406,404,1,0,0,0,406,
         407,1,0,0,0,407,409,1,0,0,0,408,406,1,0,0,0,409,410,5,309,0,0,410,
-        412,1,0,0,0,411,399,1,0,0,0,412,415,1,0,0,0,413,411,1,0,0,0,413,
-        414,1,0,0,0,414,59,1,0,0,0,415,413,1,0,0,0,416,417,3,36,18,0,417,
-        418,5,311,0,0,418,419,3,36,18,0,419,420,5,311,0,0,420,421,3,36,18,
-        0,421,447,1,0,0,0,422,423,3,36,18,0,423,424,5,311,0,0,424,425,3,
-        36,18,0,425,447,1,0,0,0,426,427,5,311,0,0,427,428,3,36,18,0,428,
-        429,5,311,0,0,429,430,3,36,18,0,430,447,1,0,0,0,431,432,5,311,0,
-        0,432,447,3,36,18,0,433,434,3,36,18,0,434,435,5,311,0,0,435,436,
-        5,311,0,0,436,437,3,36,18,0,437,447,1,0,0,0,438,439,3,36,18,0,439,
-        440,5,311,0,0,440,447,1,0,0,0,441,442,5,311,0,0,442,443,5,311,0,
-        0,443,447,3,36,18,0,444,447,5,311,0,0,445,447,3,36,18,0,446,416,
-        1,0,0,0,446,422,1,0,0,0,446,426,1,0,0,0,446,431,1,0,0,0,446,433,
-        1,0,0,0,446,438,1,0,0,0,446,441,1,0,0,0,446,444,1,0,0,0,446,445,
-        1,0,0,0,447,61,1,0,0,0,448,503,3,66,33,0,449,503,3,68,34,0,450,503,
-        3,70,35,0,451,503,3,72,36,0,452,503,3,74,37,0,453,503,3,76,38,0,
-        454,503,3,78,39,0,455,503,3,80,40,0,456,457,5,333,0,0,457,503,5,
-        285,0,0,458,459,5,333,0,0,459,503,5,286,0,0,460,503,5,333,0,0,461,
-        503,5,314,0,0,462,503,5,315,0,0,463,503,5,316,0,0,464,503,5,317,
-        0,0,465,503,5,251,0,0,466,503,5,252,0,0,467,503,5,318,0,0,468,469,
-        5,303,0,0,469,470,3,36,18,0,470,471,5,304,0,0,471,503,1,0,0,0,472,
-        473,5,302,0,0,473,474,3,36,18,0,474,475,5,302,0,0,475,503,1,0,0,
-        0,476,485,5,308,0,0,477,482,3,36,18,0,478,479,5,305,0,0,479,481,
-        3,36,18,0,480,478,1,0,0,0,481,484,1,0,0,0,482,480,1,0,0,0,482,483,
-        1,0,0,0,483,486,1,0,0,0,484,482,1,0,0,0,485,477,1,0,0,0,485,486,
-        1,0,0,0,486,487,1,0,0,0,487,503,5,309,0,0,488,490,5,312,0,0,489,
-        491,3,26,13,0,490,489,1,0,0,0,490,491,1,0,0,0,491,492,1,0,0,0,492,
-        503,5,313,0,0,493,494,5,333,0,0,494,496,5,303,0,0,495,497,3,64,32,
-        0,496,495,1,0,0,0,496,497,1,0,0,0,497,498,1,0,0,0,498,503,5,304,
-        0,0,499,503,5,250,0,0,500,503,5,228,0,0,501,503,5,229,0,0,502,448,
-        1,0,0,0,502,449,1,0,0,0,502,450,1,0,0,0,502,451,1,0,0,0,502,452,
-        1,0,0,0,502,453,1,0,0,0,502,454,1,0,0,0,502,455,1,0,0,0,502,456,
-        1,0,0,0,502,458,1,0,0,0,502,460,1,0,0,0,502,461,1,0,0,0,502,462,
-        1,0,0,0,502,463,1,0,0,0,502,464,1,0,0,0,502,465,1,0,0,0,502,466,
-        1,0,0,0,502,467,1,0,0,0,502,468,1,0,0,0,502,472,1,0,0,0,502,476,
-        1,0,0,0,502,488,1,0,0,0,502,493,1,0,0,0,502,499,1,0,0,0,502,500,
+        418,1,0,0,0,411,412,10,2,0,0,412,414,5,303,0,0,413,415,3,64,32,0,
+        414,413,1,0,0,0,414,415,1,0,0,0,415,416,1,0,0,0,416,418,5,304,0,
+        0,417,399,1,0,0,0,417,411,1,0,0,0,418,421,1,0,0,0,419,417,1,0,0,
+        0,419,420,1,0,0,0,420,59,1,0,0,0,421,419,1,0,0,0,422,423,3,36,18,
+        0,423,424,5,311,0,0,424,425,3,36,18,0,425,426,5,311,0,0,426,427,
+        3,36,18,0,427,453,1,0,0,0,428,429,3,36,18,0,429,430,5,311,0,0,430,
+        431,3,36,18,0,431,453,1,0,0,0,432,433,5,311,0,0,433,434,3,36,18,
+        0,434,435,5,311,0,0,435,436,3,36,18,0,436,453,1,0,0,0,437,438,5,
+        311,0,0,438,453,3,36,18,0,439,440,3,36,18,0,440,441,5,311,0,0,441,
+        442,5,311,0,0,442,443,3,36,18,0,443,453,1,0,0,0,444,445,3,36,18,
+        0,445,446,5,311,0,0,446,453,1,0,0,0,447,448,5,311,0,0,448,449,5,
+        311,0,0,449,453,3,36,18,0,450,453,5,311,0,0,451,453,3,36,18,0,452,
+        422,1,0,0,0,452,428,1,0,0,0,452,432,1,0,0,0,452,437,1,0,0,0,452,
+        439,1,0,0,0,452,444,1,0,0,0,452,447,1,0,0,0,452,450,1,0,0,0,452,
+        451,1,0,0,0,453,61,1,0,0,0,454,503,3,66,33,0,455,503,3,68,34,0,456,
+        503,3,70,35,0,457,503,3,72,36,0,458,503,3,74,37,0,459,503,3,76,38,
+        0,460,503,3,78,39,0,461,503,3,80,40,0,462,463,5,333,0,0,463,503,
+        5,285,0,0,464,465,5,333,0,0,465,503,5,286,0,0,466,503,5,333,0,0,
+        467,503,5,314,0,0,468,503,5,315,0,0,469,503,5,316,0,0,470,503,5,
+        317,0,0,471,503,5,251,0,0,472,503,5,252,0,0,473,503,5,318,0,0,474,
+        475,5,303,0,0,475,476,3,36,18,0,476,477,5,304,0,0,477,503,1,0,0,
+        0,478,479,5,302,0,0,479,480,3,36,18,0,480,481,5,302,0,0,481,503,
+        1,0,0,0,482,491,5,308,0,0,483,488,3,36,18,0,484,485,5,305,0,0,485,
+        487,3,36,18,0,486,484,1,0,0,0,487,490,1,0,0,0,488,486,1,0,0,0,488,
+        489,1,0,0,0,489,492,1,0,0,0,490,488,1,0,0,0,491,483,1,0,0,0,491,
+        492,1,0,0,0,492,493,1,0,0,0,493,503,5,309,0,0,494,496,5,312,0,0,
+        495,497,3,26,13,0,496,495,1,0,0,0,496,497,1,0,0,0,497,498,1,0,0,
+        0,498,503,5,313,0,0,499,503,5,250,0,0,500,503,5,228,0,0,501,503,
+        5,229,0,0,502,454,1,0,0,0,502,455,1,0,0,0,502,456,1,0,0,0,502,457,
+        1,0,0,0,502,458,1,0,0,0,502,459,1,0,0,0,502,460,1,0,0,0,502,461,
+        1,0,0,0,502,462,1,0,0,0,502,464,1,0,0,0,502,466,1,0,0,0,502,467,
+        1,0,0,0,502,468,1,0,0,0,502,469,1,0,0,0,502,470,1,0,0,0,502,471,
+        1,0,0,0,502,472,1,0,0,0,502,473,1,0,0,0,502,474,1,0,0,0,502,478,
+        1,0,0,0,502,482,1,0,0,0,502,494,1,0,0,0,502,499,1,0,0,0,502,500,
         1,0,0,0,502,501,1,0,0,0,503,63,1,0,0,0,504,509,3,36,18,0,505,506,
         5,305,0,0,506,508,3,36,18,0,507,505,1,0,0,0,508,511,1,0,0,0,509,
         507,1,0,0,0,509,510,1,0,0,0,510,65,1,0,0,0,511,509,1,0,0,0,512,513,
@@ -1246,11 +1246,11 @@ def serializedATN():
         0,2991,2814,1,0,0,0,2991,2827,1,0,0,0,2991,2840,1,0,0,0,2991,2853,
         1,0,0,0,2991,2864,1,0,0,0,2991,2875,1,0,0,0,2991,2888,1,0,0,0,2991,
         2907,1,0,0,0,2991,2926,1,0,0,0,2991,2945,1,0,0,0,2991,2964,1,0,0,
-        0,2992,81,1,0,0,0,217,85,87,92,99,105,121,128,135,146,155,171,186,
+        0,2992,81,1,0,0,0,218,85,87,92,99,105,121,128,135,146,155,171,186,
         191,214,225,235,253,263,271,275,282,288,305,307,325,327,339,341,
-        359,361,373,375,383,394,406,413,446,482,485,490,496,502,509,651,
-        755,764,773,782,791,800,809,820,822,841,850,864,873,882,918,927,
-        936,945,976,978,989,991,1002,1004,1013,1024,1033,1117,1126,1135,
+        359,361,373,375,383,394,406,414,417,419,452,488,491,496,502,509,
+        651,755,764,773,782,791,800,809,820,822,841,850,864,873,882,918,
+        927,936,945,976,978,989,991,1002,1004,1013,1024,1033,1117,1126,1135,
         1144,1178,1182,1235,1237,1250,1252,1275,1293,1304,1315,1326,1337,
         1381,1390,1418,1429,1463,1474,1485,1517,1519,1528,1537,1546,1564,
         1575,1586,1597,1610,1612,1625,1627,1636,1686,1688,1690,1720,1729,
@@ -5309,6 +5309,38 @@ class MathExprParser ( Parser ):
             super().copyFrom(ctx)
 
 
+    class CallExpContext(IndexExprContext):
+
+        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.IndexExprContext
+            super().__init__(parser)
+            self.copyFrom(ctx)
+
+        def indexExpr(self):
+            return self.getTypedRuleContext(MathExprParser.IndexExprContext,0)
+
+        def LPAREN(self):
+            return self.getToken(MathExprParser.LPAREN, 0)
+        def RPAREN(self):
+            return self.getToken(MathExprParser.RPAREN, 0)
+        def exprList(self):
+            return self.getTypedRuleContext(MathExprParser.ExprListContext,0)
+
+
+        def enterRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "enterCallExp" ):
+                listener.enterCallExp(self)
+
+        def exitRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "exitCallExp" ):
+                listener.exitCallExp(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitCallExp" ):
+                return visitor.visitCallExp(self)
+            else:
+                return visitor.visitChildren(self)
+
+
     class IndexExpContext(IndexExprContext):
 
         def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.IndexExprContext
@@ -5392,41 +5424,69 @@ class MathExprParser ( Parser ):
             self.state = 397
             self.atom()
             self._ctx.stop = self._input.LT(-1)
-            self.state = 413
+            self.state = 419
             self._errHandler.sync(self)
-            _alt = self._interp.adaptivePredict(self._input,35,self._ctx)
+            _alt = self._interp.adaptivePredict(self._input,37,self._ctx)
             while _alt!=2 and _alt!=ATN.INVALID_ALT_NUMBER:
                 if _alt==1:
                     if self._parseListeners is not None:
                         self.triggerExitRuleEvent()
                     _prevctx = localctx
-                    localctx = MathExprParser.IndexExpContext(self, MathExprParser.IndexExprContext(self, _parentctx, _parentState))
-                    self.pushNewRecursionContext(localctx, _startState, self.RULE_indexExpr)
-                    self.state = 399
-                    if not self.precpred(self._ctx, 2):
-                        from antlr4.error.Errors import FailedPredicateException
-                        raise FailedPredicateException(self, "self.precpred(self._ctx, 2)")
-                    self.state = 400
-                    self.match(MathExprParser.LBRACKET)
-                    self.state = 401
-                    self.sliceElement()
-                    self.state = 406
+                    self.state = 417
                     self._errHandler.sync(self)
-                    _la = self._input.LA(1)
-                    while _la==305:
-                        self.state = 402
-                        self.match(MathExprParser.COMMA)
-                        self.state = 403
+                    la_ = self._interp.adaptivePredict(self._input,36,self._ctx)
+                    if la_ == 1:
+                        localctx = MathExprParser.IndexExpContext(self, MathExprParser.IndexExprContext(self, _parentctx, _parentState))
+                        self.pushNewRecursionContext(localctx, _startState, self.RULE_indexExpr)
+                        self.state = 399
+                        if not self.precpred(self._ctx, 3):
+                            from antlr4.error.Errors import FailedPredicateException
+                            raise FailedPredicateException(self, "self.precpred(self._ctx, 3)")
+                        self.state = 400
+                        self.match(MathExprParser.LBRACKET)
+                        self.state = 401
                         self.sliceElement()
-                        self.state = 408
+                        self.state = 406
                         self._errHandler.sync(self)
                         _la = self._input.LA(1)
+                        while _la==305:
+                            self.state = 402
+                            self.match(MathExprParser.COMMA)
+                            self.state = 403
+                            self.sliceElement()
+                            self.state = 408
+                            self._errHandler.sync(self)
+                            _la = self._input.LA(1)
 
-                    self.state = 409
-                    self.match(MathExprParser.RBRACKET) 
-                self.state = 415
+                        self.state = 409
+                        self.match(MathExprParser.RBRACKET)
+                        pass
+
+                    elif la_ == 2:
+                        localctx = MathExprParser.CallExpContext(self, MathExprParser.IndexExprContext(self, _parentctx, _parentState))
+                        self.pushNewRecursionContext(localctx, _startState, self.RULE_indexExpr)
+                        self.state = 411
+                        if not self.precpred(self._ctx, 2):
+                            from antlr4.error.Errors import FailedPredicateException
+                            raise FailedPredicateException(self, "self.precpred(self._ctx, 2)")
+                        self.state = 412
+                        self.match(MathExprParser.LPAREN)
+                        self.state = 414
+                        self._errHandler.sync(self)
+                        _la = self._input.LA(1)
+                        if (((_la) & ~0x3f) == 0 and ((1 << _la) & -2) != 0) or ((((_la - 64)) & ~0x3f) == 0 and ((1 << (_la - 64)) & -1) != 0) or ((((_la - 128)) & ~0x3f) == 0 and ((1 << (_la - 128)) & -1) != 0) or ((((_la - 192)) & ~0x3f) == 0 and ((1 << (_la - 192)) & -343060512769) != 0) or ((((_la - 256)) & ~0x3f) == 0 and ((1 << (_la - 256)) & -211458074609713153) != 0) or ((((_la - 320)) & ~0x3f) == 0 and ((1 << (_la - 320)) & 16383) != 0):
+                            self.state = 413
+                            self.exprList()
+
+
+                        self.state = 416
+                        self.match(MathExprParser.RPAREN)
+                        pass
+
+             
+                self.state = 421
                 self._errHandler.sync(self)
-                _alt = self._interp.adaptivePredict(self._input,35,self._ctx)
+                _alt = self._interp.adaptivePredict(self._input,37,self._ctx)
 
         except RecognitionException as re:
             localctx.exception = re
@@ -5722,101 +5782,101 @@ class MathExprParser ( Parser ):
         localctx = MathExprParser.SliceElementContext(self, self._ctx, self.state)
         self.enterRule(localctx, 60, self.RULE_sliceElement)
         try:
-            self.state = 446
+            self.state = 452
             self._errHandler.sync(self)
-            la_ = self._interp.adaptivePredict(self._input,36,self._ctx)
+            la_ = self._interp.adaptivePredict(self._input,38,self._ctx)
             if la_ == 1:
                 localctx = MathExprParser.SliceWithStepContext(self, localctx)
                 self.enterOuterAlt(localctx, 1)
-                self.state = 416
-                self.expr()
-                self.state = 417
-                self.match(MathExprParser.COLON)
-                self.state = 418
-                self.expr()
-                self.state = 419
-                self.match(MathExprParser.COLON)
-                self.state = 420
-                self.expr()
-                pass
-
-            elif la_ == 2:
-                localctx = MathExprParser.SliceContext(self, localctx)
-                self.enterOuterAlt(localctx, 2)
                 self.state = 422
                 self.expr()
                 self.state = 423
                 self.match(MathExprParser.COLON)
                 self.state = 424
                 self.expr()
+                self.state = 425
+                self.match(MathExprParser.COLON)
+                self.state = 426
+                self.expr()
+                pass
+
+            elif la_ == 2:
+                localctx = MathExprParser.SliceContext(self, localctx)
+                self.enterOuterAlt(localctx, 2)
+                self.state = 428
+                self.expr()
+                self.state = 429
+                self.match(MathExprParser.COLON)
+                self.state = 430
+                self.expr()
                 pass
 
             elif la_ == 3:
                 localctx = MathExprParser.SliceColonStartStepContext(self, localctx)
                 self.enterOuterAlt(localctx, 3)
-                self.state = 426
+                self.state = 432
                 self.match(MathExprParser.COLON)
-                self.state = 427
+                self.state = 433
                 self.expr()
-                self.state = 428
+                self.state = 434
                 self.match(MathExprParser.COLON)
-                self.state = 429
+                self.state = 435
                 self.expr()
                 pass
 
             elif la_ == 4:
                 localctx = MathExprParser.SliceColonStartContext(self, localctx)
                 self.enterOuterAlt(localctx, 4)
-                self.state = 431
+                self.state = 437
                 self.match(MathExprParser.COLON)
-                self.state = 432
+                self.state = 438
                 self.expr()
                 pass
 
             elif la_ == 5:
                 localctx = MathExprParser.SliceExprColonStepContext(self, localctx)
                 self.enterOuterAlt(localctx, 5)
-                self.state = 433
+                self.state = 439
                 self.expr()
-                self.state = 434
+                self.state = 440
                 self.match(MathExprParser.COLON)
-                self.state = 435
+                self.state = 441
                 self.match(MathExprParser.COLON)
-                self.state = 436
+                self.state = 442
                 self.expr()
                 pass
 
             elif la_ == 6:
                 localctx = MathExprParser.SliceExprContext(self, localctx)
                 self.enterOuterAlt(localctx, 6)
-                self.state = 438
+                self.state = 444
                 self.expr()
-                self.state = 439
+                self.state = 445
                 self.match(MathExprParser.COLON)
                 pass
 
             elif la_ == 7:
                 localctx = MathExprParser.SliceColonStepContext(self, localctx)
                 self.enterOuterAlt(localctx, 7)
-                self.state = 441
+                self.state = 447
                 self.match(MathExprParser.COLON)
-                self.state = 442
+                self.state = 448
                 self.match(MathExprParser.COLON)
-                self.state = 443
+                self.state = 449
                 self.expr()
                 pass
 
             elif la_ == 8:
                 localctx = MathExprParser.SliceOnlyContext(self, localctx)
                 self.enterOuterAlt(localctx, 8)
-                self.state = 444
+                self.state = 450
                 self.match(MathExprParser.COLON)
                 pass
 
             elif la_ == 9:
                 localctx = MathExprParser.IndexOnlyContext(self, localctx)
                 self.enterOuterAlt(localctx, 9)
-                self.state = 445
+                self.state = 451
                 self.expr()
                 pass
 
@@ -5872,6 +5932,31 @@ class MathExprParser ( Parser ):
                 return visitor.visitChildren(self)
 
 
+    class Func4ExpContext(AtomContext):
+
+        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
+            super().__init__(parser)
+            self.copyFrom(ctx)
+
+        def func4(self):
+            return self.getTypedRuleContext(MathExprParser.Func4Context,0)
+
+
+        def enterRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "enterFunc4Exp" ):
+                listener.enterFunc4Exp(self)
+
+        def exitRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "exitFunc4Exp" ):
+                listener.exitFunc4Exp(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitFunc4Exp" ):
+                return visitor.visitFunc4Exp(self)
+            else:
+                return visitor.visitChildren(self)
+
+
     class NanExpContext(AtomContext):
 
         def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
@@ -5892,6 +5977,31 @@ class MathExprParser ( Parser ):
         def accept(self, visitor:ParseTreeVisitor):
             if hasattr( visitor, "visitNanExp" ):
                 return visitor.visitNanExp(self)
+            else:
+                return visitor.visitChildren(self)
+
+
+    class Func2ExpContext(AtomContext):
+
+        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
+            super().__init__(parser)
+            self.copyFrom(ctx)
+
+        def func2(self):
+            return self.getTypedRuleContext(MathExprParser.Func2Context,0)
+
+
+        def enterRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "enterFunc2Exp" ):
+                listener.enterFunc2Exp(self)
+
+        def exitRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "exitFunc2Exp" ):
+                listener.exitFunc2Exp(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitFunc2Exp" ):
+                return visitor.visitFunc2Exp(self)
             else:
                 return visitor.visitChildren(self)
 
@@ -5941,265 +6051,6 @@ class MathExprParser ( Parser ):
         def accept(self, visitor:ParseTreeVisitor):
             if hasattr( visitor, "visitStringExp" ):
                 return visitor.visitStringExp(self)
-            else:
-                return visitor.visitChildren(self)
-
-
-    class BreakExpContext(AtomContext):
-
-        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
-            super().__init__(parser)
-            self.copyFrom(ctx)
-
-        def BREAK(self):
-            return self.getToken(MathExprParser.BREAK, 0)
-
-        def enterRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "enterBreakExp" ):
-                listener.enterBreakExp(self)
-
-        def exitRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "exitBreakExp" ):
-                listener.exitBreakExp(self)
-
-        def accept(self, visitor:ParseTreeVisitor):
-            if hasattr( visitor, "visitBreakExp" ):
-                return visitor.visitBreakExp(self)
-            else:
-                return visitor.visitChildren(self)
-
-
-    class FuncNExpContext(AtomContext):
-
-        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
-            super().__init__(parser)
-            self.copyFrom(ctx)
-
-        def funcN(self):
-            return self.getTypedRuleContext(MathExprParser.FuncNContext,0)
-
-
-        def enterRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "enterFuncNExp" ):
-                listener.enterFuncNExp(self)
-
-        def exitRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "exitFuncNExp" ):
-                listener.exitFuncNExp(self)
-
-        def accept(self, visitor:ParseTreeVisitor):
-            if hasattr( visitor, "visitFuncNExp" ):
-                return visitor.visitFuncNExp(self)
-            else:
-                return visitor.visitChildren(self)
-
-
-    class InfExpContext(AtomContext):
-
-        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
-            super().__init__(parser)
-            self.copyFrom(ctx)
-
-        def INF(self):
-            return self.getToken(MathExprParser.INF, 0)
-
-        def enterRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "enterInfExp" ):
-                listener.enterInfExp(self)
-
-        def exitRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "exitInfExp" ):
-                listener.exitInfExp(self)
-
-        def accept(self, visitor:ParseTreeVisitor):
-            if hasattr( visitor, "visitInfExp" ):
-                return visitor.visitInfExp(self)
-            else:
-                return visitor.visitChildren(self)
-
-
-    class CallExpContext(AtomContext):
-
-        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
-            super().__init__(parser)
-            self.copyFrom(ctx)
-
-        def VARIABLE(self):
-            return self.getToken(MathExprParser.VARIABLE, 0)
-        def LPAREN(self):
-            return self.getToken(MathExprParser.LPAREN, 0)
-        def RPAREN(self):
-            return self.getToken(MathExprParser.RPAREN, 0)
-        def exprList(self):
-            return self.getTypedRuleContext(MathExprParser.ExprListContext,0)
-
-
-        def enterRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "enterCallExp" ):
-                listener.enterCallExp(self)
-
-        def exitRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "exitCallExp" ):
-                listener.exitCallExp(self)
-
-        def accept(self, visitor:ParseTreeVisitor):
-            if hasattr( visitor, "visitCallExp" ):
-                return visitor.visitCallExp(self)
-            else:
-                return visitor.visitChildren(self)
-
-
-    class FuncNoiseExpContext(AtomContext):
-
-        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
-            super().__init__(parser)
-            self.copyFrom(ctx)
-
-        def funcNoise(self):
-            return self.getTypedRuleContext(MathExprParser.FuncNoiseContext,0)
-
-
-        def enterRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "enterFuncNoiseExp" ):
-                listener.enterFuncNoiseExp(self)
-
-        def exitRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "exitFuncNoiseExp" ):
-                listener.exitFuncNoiseExp(self)
-
-        def accept(self, visitor:ParseTreeVisitor):
-            if hasattr( visitor, "visitFuncNoiseExp" ):
-                return visitor.visitFuncNoiseExp(self)
-            else:
-                return visitor.visitChildren(self)
-
-
-    class Func1ExpContext(AtomContext):
-
-        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
-            super().__init__(parser)
-            self.copyFrom(ctx)
-
-        def func1(self):
-            return self.getTypedRuleContext(MathExprParser.Func1Context,0)
-
-
-        def enterRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "enterFunc1Exp" ):
-                listener.enterFunc1Exp(self)
-
-        def exitRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "exitFunc1Exp" ):
-                listener.exitFunc1Exp(self)
-
-        def accept(self, visitor:ParseTreeVisitor):
-            if hasattr( visitor, "visitFunc1Exp" ):
-                return visitor.visitFunc1Exp(self)
-            else:
-                return visitor.visitChildren(self)
-
-
-    class DictExpContext(AtomContext):
-
-        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
-            super().__init__(parser)
-            self.copyFrom(ctx)
-
-        def LBRACE(self):
-            return self.getToken(MathExprParser.LBRACE, 0)
-        def RBRACE(self):
-            return self.getToken(MathExprParser.RBRACE, 0)
-        def dictEntryList(self):
-            return self.getTypedRuleContext(MathExprParser.DictEntryListContext,0)
-
-
-        def enterRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "enterDictExp" ):
-                listener.enterDictExp(self)
-
-        def exitRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "exitDictExp" ):
-                listener.exitDictExp(self)
-
-        def accept(self, visitor:ParseTreeVisitor):
-            if hasattr( visitor, "visitDictExp" ):
-                return visitor.visitDictExp(self)
-            else:
-                return visitor.visitChildren(self)
-
-
-    class PostIncrementContext(AtomContext):
-
-        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
-            super().__init__(parser)
-            self.copyFrom(ctx)
-
-        def VARIABLE(self):
-            return self.getToken(MathExprParser.VARIABLE, 0)
-        def INC(self):
-            return self.getToken(MathExprParser.INC, 0)
-
-        def enterRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "enterPostIncrement" ):
-                listener.enterPostIncrement(self)
-
-        def exitRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "exitPostIncrement" ):
-                listener.exitPostIncrement(self)
-
-        def accept(self, visitor:ParseTreeVisitor):
-            if hasattr( visitor, "visitPostIncrement" ):
-                return visitor.visitPostIncrement(self)
-            else:
-                return visitor.visitChildren(self)
-
-
-    class Func4ExpContext(AtomContext):
-
-        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
-            super().__init__(parser)
-            self.copyFrom(ctx)
-
-        def func4(self):
-            return self.getTypedRuleContext(MathExprParser.Func4Context,0)
-
-
-        def enterRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "enterFunc4Exp" ):
-                listener.enterFunc4Exp(self)
-
-        def exitRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "exitFunc4Exp" ):
-                listener.exitFunc4Exp(self)
-
-        def accept(self, visitor:ParseTreeVisitor):
-            if hasattr( visitor, "visitFunc4Exp" ):
-                return visitor.visitFunc4Exp(self)
-            else:
-                return visitor.visitChildren(self)
-
-
-    class Func2ExpContext(AtomContext):
-
-        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
-            super().__init__(parser)
-            self.copyFrom(ctx)
-
-        def func2(self):
-            return self.getTypedRuleContext(MathExprParser.Func2Context,0)
-
-
-        def enterRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "enterFunc2Exp" ):
-                listener.enterFunc2Exp(self)
-
-        def exitRule(self, listener:ParseTreeListener):
-            if hasattr( listener, "exitFunc2Exp" ):
-                listener.exitFunc2Exp(self)
-
-        def accept(self, visitor:ParseTreeVisitor):
-            if hasattr( visitor, "visitFunc2Exp" ):
-                return visitor.visitFunc2Exp(self)
             else:
                 return visitor.visitChildren(self)
 
@@ -6278,6 +6129,55 @@ class MathExprParser ( Parser ):
                 return visitor.visitChildren(self)
 
 
+    class BreakExpContext(AtomContext):
+
+        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
+            super().__init__(parser)
+            self.copyFrom(ctx)
+
+        def BREAK(self):
+            return self.getToken(MathExprParser.BREAK, 0)
+
+        def enterRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "enterBreakExp" ):
+                listener.enterBreakExp(self)
+
+        def exitRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "exitBreakExp" ):
+                listener.exitBreakExp(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitBreakExp" ):
+                return visitor.visitBreakExp(self)
+            else:
+                return visitor.visitChildren(self)
+
+
+    class FuncNExpContext(AtomContext):
+
+        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
+            super().__init__(parser)
+            self.copyFrom(ctx)
+
+        def funcN(self):
+            return self.getTypedRuleContext(MathExprParser.FuncNContext,0)
+
+
+        def enterRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "enterFuncNExp" ):
+                listener.enterFuncNExp(self)
+
+        def exitRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "exitFuncNExp" ):
+                listener.exitFuncNExp(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitFuncNExp" ):
+                return visitor.visitFuncNExp(self)
+            else:
+                return visitor.visitChildren(self)
+
+
     class AbsExpContext(AtomContext):
 
         def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
@@ -6341,6 +6241,30 @@ class MathExprParser ( Parser ):
         def accept(self, visitor:ParseTreeVisitor):
             if hasattr( visitor, "visitListExp" ):
                 return visitor.visitListExp(self)
+            else:
+                return visitor.visitChildren(self)
+
+
+    class InfExpContext(AtomContext):
+
+        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
+            super().__init__(parser)
+            self.copyFrom(ctx)
+
+        def INF(self):
+            return self.getToken(MathExprParser.INF, 0)
+
+        def enterRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "enterInfExp" ):
+                listener.enterInfExp(self)
+
+        def exitRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "exitInfExp" ):
+                listener.exitInfExp(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitInfExp" ):
+                return visitor.visitInfExp(self)
             else:
                 return visitor.visitChildren(self)
 
@@ -6448,6 +6372,85 @@ class MathExprParser ( Parser ):
                 return visitor.visitChildren(self)
 
 
+    class FuncNoiseExpContext(AtomContext):
+
+        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
+            super().__init__(parser)
+            self.copyFrom(ctx)
+
+        def funcNoise(self):
+            return self.getTypedRuleContext(MathExprParser.FuncNoiseContext,0)
+
+
+        def enterRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "enterFuncNoiseExp" ):
+                listener.enterFuncNoiseExp(self)
+
+        def exitRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "exitFuncNoiseExp" ):
+                listener.exitFuncNoiseExp(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitFuncNoiseExp" ):
+                return visitor.visitFuncNoiseExp(self)
+            else:
+                return visitor.visitChildren(self)
+
+
+    class Func1ExpContext(AtomContext):
+
+        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
+            super().__init__(parser)
+            self.copyFrom(ctx)
+
+        def func1(self):
+            return self.getTypedRuleContext(MathExprParser.Func1Context,0)
+
+
+        def enterRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "enterFunc1Exp" ):
+                listener.enterFunc1Exp(self)
+
+        def exitRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "exitFunc1Exp" ):
+                listener.exitFunc1Exp(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitFunc1Exp" ):
+                return visitor.visitFunc1Exp(self)
+            else:
+                return visitor.visitChildren(self)
+
+
+    class DictExpContext(AtomContext):
+
+        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
+            super().__init__(parser)
+            self.copyFrom(ctx)
+
+        def LBRACE(self):
+            return self.getToken(MathExprParser.LBRACE, 0)
+        def RBRACE(self):
+            return self.getToken(MathExprParser.RBRACE, 0)
+        def dictEntryList(self):
+            return self.getTypedRuleContext(MathExprParser.DictEntryListContext,0)
+
+
+        def enterRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "enterDictExp" ):
+                listener.enterDictExp(self)
+
+        def exitRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "exitDictExp" ):
+                listener.exitDictExp(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitDictExp" ):
+                return visitor.visitDictExp(self)
+            else:
+                return visitor.visitChildren(self)
+
+
     class Func0ExpContext(AtomContext):
 
         def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
@@ -6469,6 +6472,32 @@ class MathExprParser ( Parser ):
         def accept(self, visitor:ParseTreeVisitor):
             if hasattr( visitor, "visitFunc0Exp" ):
                 return visitor.visitFunc0Exp(self)
+            else:
+                return visitor.visitChildren(self)
+
+
+    class PostIncrementContext(AtomContext):
+
+        def __init__(self, parser, ctx:ParserRuleContext): # actually a MathExprParser.AtomContext
+            super().__init__(parser)
+            self.copyFrom(ctx)
+
+        def VARIABLE(self):
+            return self.getToken(MathExprParser.VARIABLE, 0)
+        def INC(self):
+            return self.getToken(MathExprParser.INC, 0)
+
+        def enterRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "enterPostIncrement" ):
+                listener.enterPostIncrement(self)
+
+        def exitRule(self, listener:ParseTreeListener):
+            if hasattr( listener, "exitPostIncrement" ):
+                listener.exitPostIncrement(self)
+
+        def accept(self, visitor:ParseTreeVisitor):
+            if hasattr( visitor, "visitPostIncrement" ):
+                return visitor.visitPostIncrement(self)
             else:
                 return visitor.visitChildren(self)
 
@@ -6506,241 +6535,222 @@ class MathExprParser ( Parser ):
         try:
             self.state = 502
             self._errHandler.sync(self)
-            la_ = self._interp.adaptivePredict(self._input,41,self._ctx)
+            la_ = self._interp.adaptivePredict(self._input,42,self._ctx)
             if la_ == 1:
                 localctx = MathExprParser.Func0ExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 1)
-                self.state = 448
+                self.state = 454
                 self.func0()
                 pass
 
             elif la_ == 2:
                 localctx = MathExprParser.Func1ExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 2)
-                self.state = 449
+                self.state = 455
                 self.func1()
                 pass
 
             elif la_ == 3:
                 localctx = MathExprParser.Func2ExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 3)
-                self.state = 450
+                self.state = 456
                 self.func2()
                 pass
 
             elif la_ == 4:
                 localctx = MathExprParser.Func3ExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 4)
-                self.state = 451
+                self.state = 457
                 self.func3()
                 pass
 
             elif la_ == 5:
                 localctx = MathExprParser.Func4ExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 5)
-                self.state = 452
+                self.state = 458
                 self.func4()
                 pass
 
             elif la_ == 6:
                 localctx = MathExprParser.Func5ExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 6)
-                self.state = 453
+                self.state = 459
                 self.func5()
                 pass
 
             elif la_ == 7:
                 localctx = MathExprParser.FuncNExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 7)
-                self.state = 454
+                self.state = 460
                 self.funcN()
                 pass
 
             elif la_ == 8:
                 localctx = MathExprParser.FuncNoiseExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 8)
-                self.state = 455
+                self.state = 461
                 self.funcNoise()
                 pass
 
             elif la_ == 9:
                 localctx = MathExprParser.PostIncrementContext(self, localctx)
                 self.enterOuterAlt(localctx, 9)
-                self.state = 456
+                self.state = 462
                 self.match(MathExprParser.VARIABLE)
-                self.state = 457
+                self.state = 463
                 self.match(MathExprParser.INC)
                 pass
 
             elif la_ == 10:
                 localctx = MathExprParser.PostDecrementContext(self, localctx)
                 self.enterOuterAlt(localctx, 10)
-                self.state = 458
+                self.state = 464
                 self.match(MathExprParser.VARIABLE)
-                self.state = 459
+                self.state = 465
                 self.match(MathExprParser.DEC)
                 pass
 
             elif la_ == 11:
                 localctx = MathExprParser.VariableExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 11)
-                self.state = 460
+                self.state = 466
                 self.match(MathExprParser.VARIABLE)
                 pass
 
             elif la_ == 12:
                 localctx = MathExprParser.NumberExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 12)
-                self.state = 461
+                self.state = 467
                 self.match(MathExprParser.NUMBER)
                 pass
 
             elif la_ == 13:
                 localctx = MathExprParser.ConstantExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 13)
-                self.state = 462
+                self.state = 468
                 self.match(MathExprParser.CONSTANT)
                 pass
 
             elif la_ == 14:
                 localctx = MathExprParser.NanExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 14)
-                self.state = 463
+                self.state = 469
                 self.match(MathExprParser.NAN)
                 pass
 
             elif la_ == 15:
                 localctx = MathExprParser.InfExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 15)
-                self.state = 464
+                self.state = 470
                 self.match(MathExprParser.INF)
                 pass
 
             elif la_ == 16:
                 localctx = MathExprParser.BooleanExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 16)
-                self.state = 465
+                self.state = 471
                 self.match(MathExprParser.TRUE)
                 pass
 
             elif la_ == 17:
                 localctx = MathExprParser.BooleanExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 17)
-                self.state = 466
+                self.state = 472
                 self.match(MathExprParser.FALSE)
                 pass
 
             elif la_ == 18:
                 localctx = MathExprParser.StringExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 18)
-                self.state = 467
+                self.state = 473
                 self.match(MathExprParser.STRING)
                 pass
 
             elif la_ == 19:
                 localctx = MathExprParser.ParenExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 19)
-                self.state = 468
+                self.state = 474
                 self.match(MathExprParser.LPAREN)
-                self.state = 469
+                self.state = 475
                 self.expr()
-                self.state = 470
+                self.state = 476
                 self.match(MathExprParser.RPAREN)
                 pass
 
             elif la_ == 20:
                 localctx = MathExprParser.AbsExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 20)
-                self.state = 472
+                self.state = 478
                 self.match(MathExprParser.PIPE)
-                self.state = 473
+                self.state = 479
                 self.expr()
-                self.state = 474
+                self.state = 480
                 self.match(MathExprParser.PIPE)
                 pass
 
             elif la_ == 21:
                 localctx = MathExprParser.ListExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 21)
-                self.state = 476
+                self.state = 482
                 self.match(MathExprParser.LBRACKET)
-                self.state = 485
+                self.state = 491
                 self._errHandler.sync(self)
                 _la = self._input.LA(1)
                 if (((_la) & ~0x3f) == 0 and ((1 << _la) & -2) != 0) or ((((_la - 64)) & ~0x3f) == 0 and ((1 << (_la - 64)) & -1) != 0) or ((((_la - 128)) & ~0x3f) == 0 and ((1 << (_la - 128)) & -1) != 0) or ((((_la - 192)) & ~0x3f) == 0 and ((1 << (_la - 192)) & -343060512769) != 0) or ((((_la - 256)) & ~0x3f) == 0 and ((1 << (_la - 256)) & -211458074609713153) != 0) or ((((_la - 320)) & ~0x3f) == 0 and ((1 << (_la - 320)) & 16383) != 0):
-                    self.state = 477
+                    self.state = 483
                     self.expr()
-                    self.state = 482
+                    self.state = 488
                     self._errHandler.sync(self)
                     _la = self._input.LA(1)
                     while _la==305:
-                        self.state = 478
-                        self.match(MathExprParser.COMMA)
-                        self.state = 479
-                        self.expr()
                         self.state = 484
+                        self.match(MathExprParser.COMMA)
+                        self.state = 485
+                        self.expr()
+                        self.state = 490
                         self._errHandler.sync(self)
                         _la = self._input.LA(1)
 
 
 
-                self.state = 487
+                self.state = 493
                 self.match(MathExprParser.RBRACKET)
                 pass
 
             elif la_ == 22:
                 localctx = MathExprParser.DictExpContext(self, localctx)
                 self.enterOuterAlt(localctx, 22)
-                self.state = 488
+                self.state = 494
                 self.match(MathExprParser.LBRACE)
-                self.state = 490
+                self.state = 496
                 self._errHandler.sync(self)
                 _la = self._input.LA(1)
                 if ((((_la - 308)) & ~0x3f) == 0 and ((1 << (_la - 308)) & 33555521) != 0):
-                    self.state = 489
+                    self.state = 495
                     self.dictEntryList()
 
 
-                self.state = 492
+                self.state = 498
                 self.match(MathExprParser.RBRACE)
                 pass
 
             elif la_ == 23:
-                localctx = MathExprParser.CallExpContext(self, localctx)
-                self.enterOuterAlt(localctx, 23)
-                self.state = 493
-                self.match(MathExprParser.VARIABLE)
-                self.state = 494
-                self.match(MathExprParser.LPAREN)
-                self.state = 496
-                self._errHandler.sync(self)
-                _la = self._input.LA(1)
-                if (((_la) & ~0x3f) == 0 and ((1 << _la) & -2) != 0) or ((((_la - 64)) & ~0x3f) == 0 and ((1 << (_la - 64)) & -1) != 0) or ((((_la - 128)) & ~0x3f) == 0 and ((1 << (_la - 128)) & -1) != 0) or ((((_la - 192)) & ~0x3f) == 0 and ((1 << (_la - 192)) & -343060512769) != 0) or ((((_la - 256)) & ~0x3f) == 0 and ((1 << (_la - 256)) & -211458074609713153) != 0) or ((((_la - 320)) & ~0x3f) == 0 and ((1 << (_la - 320)) & 16383) != 0):
-                    self.state = 495
-                    self.exprList()
-
-
-                self.state = 498
-                self.match(MathExprParser.RPAREN)
-                pass
-
-            elif la_ == 24:
                 localctx = MathExprParser.NoneExpContext(self, localctx)
-                self.enterOuterAlt(localctx, 24)
+                self.enterOuterAlt(localctx, 23)
                 self.state = 499
                 self.match(MathExprParser.NONE)
                 pass
 
-            elif la_ == 25:
+            elif la_ == 24:
                 localctx = MathExprParser.BreakExpContext(self, localctx)
-                self.enterOuterAlt(localctx, 25)
+                self.enterOuterAlt(localctx, 24)
                 self.state = 500
                 self.match(MathExprParser.BREAK)
                 pass
 
-            elif la_ == 26:
+            elif la_ == 25:
                 localctx = MathExprParser.ContinueExpContext(self, localctx)
-                self.enterOuterAlt(localctx, 26)
+                self.enterOuterAlt(localctx, 25)
                 self.state = 501
                 self.match(MathExprParser.CONTINUE)
                 pass
@@ -18865,7 +18875,7 @@ class MathExprParser ( Parser ):
                 self.expr()
                 self.state = 2122
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,132,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,133,self._ctx)
                 if la_ == 1:
                     self.state = 2117
                     self.match(MathExprParser.COMMA)
@@ -18901,7 +18911,7 @@ class MathExprParser ( Parser ):
                 self.expr()
                 self.state = 2138
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,134,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,135,self._ctx)
                 if la_ == 1:
                     self.state = 2133
                     self.match(MathExprParser.COMMA)
@@ -19017,7 +19027,7 @@ class MathExprParser ( Parser ):
                 self.expr()
                 self.state = 2188
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,138,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,139,self._ctx)
                 if la_ == 1:
                     self.state = 2186
                     self.match(MathExprParser.COMMA)
@@ -19027,7 +19037,7 @@ class MathExprParser ( Parser ):
 
                 self.state = 2192
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,139,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,140,self._ctx)
                 if la_ == 1:
                     self.state = 2190
                     self.match(MathExprParser.COMMA)
@@ -19037,7 +19047,7 @@ class MathExprParser ( Parser ):
 
                 self.state = 2196
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,140,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,141,self._ctx)
                 if la_ == 1:
                     self.state = 2194
                     self.match(MathExprParser.COMMA)
@@ -19047,7 +19057,7 @@ class MathExprParser ( Parser ):
 
                 self.state = 2200
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,141,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,142,self._ctx)
                 if la_ == 1:
                     self.state = 2198
                     self.match(MathExprParser.COMMA)
@@ -19057,7 +19067,7 @@ class MathExprParser ( Parser ):
 
                 self.state = 2204
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,142,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,143,self._ctx)
                 if la_ == 1:
                     self.state = 2202
                     self.match(MathExprParser.COMMA)
@@ -19123,7 +19133,7 @@ class MathExprParser ( Parser ):
                 self.expr()
                 self.state = 2232
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,145,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,146,self._ctx)
                 if la_ == 1:
                     self.state = 2230
                     self.match(MathExprParser.COMMA)
@@ -19133,7 +19143,7 @@ class MathExprParser ( Parser ):
 
                 self.state = 2236
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,146,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,147,self._ctx)
                 if la_ == 1:
                     self.state = 2234
                     self.match(MathExprParser.COMMA)
@@ -19173,7 +19183,7 @@ class MathExprParser ( Parser ):
                 self.expr()
                 self.state = 2253
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,148,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,149,self._ctx)
                 if la_ == 1:
                     self.state = 2251
                     self.match(MathExprParser.COMMA)
@@ -22609,7 +22619,7 @@ class MathExprParser ( Parser ):
                 self.expr()
                 self.state = 2895
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,200,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,201,self._ctx)
                 if la_ == 1:
                     self.state = 2893
                     self.match(MathExprParser.COMMA)
@@ -22619,7 +22629,7 @@ class MathExprParser ( Parser ):
 
                 self.state = 2899
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,201,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,202,self._ctx)
                 if la_ == 1:
                     self.state = 2897
                     self.match(MathExprParser.COMMA)
@@ -22655,7 +22665,7 @@ class MathExprParser ( Parser ):
                 self.expr()
                 self.state = 2914
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,203,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,204,self._ctx)
                 if la_ == 1:
                     self.state = 2912
                     self.match(MathExprParser.COMMA)
@@ -22665,7 +22675,7 @@ class MathExprParser ( Parser ):
 
                 self.state = 2918
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,204,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,205,self._ctx)
                 if la_ == 1:
                     self.state = 2916
                     self.match(MathExprParser.COMMA)
@@ -22701,7 +22711,7 @@ class MathExprParser ( Parser ):
                 self.expr()
                 self.state = 2933
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,206,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,207,self._ctx)
                 if la_ == 1:
                     self.state = 2931
                     self.match(MathExprParser.COMMA)
@@ -22711,7 +22721,7 @@ class MathExprParser ( Parser ):
 
                 self.state = 2937
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,207,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,208,self._ctx)
                 if la_ == 1:
                     self.state = 2935
                     self.match(MathExprParser.COMMA)
@@ -22747,7 +22757,7 @@ class MathExprParser ( Parser ):
                 self.expr()
                 self.state = 2952
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,209,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,210,self._ctx)
                 if la_ == 1:
                     self.state = 2950
                     self.match(MathExprParser.COMMA)
@@ -22757,7 +22767,7 @@ class MathExprParser ( Parser ):
 
                 self.state = 2956
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,210,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,211,self._ctx)
                 if la_ == 1:
                     self.state = 2954
                     self.match(MathExprParser.COMMA)
@@ -22801,7 +22811,7 @@ class MathExprParser ( Parser ):
                 self.expr()
                 self.state = 2975
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,212,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,213,self._ctx)
                 if la_ == 1:
                     self.state = 2973
                     self.match(MathExprParser.COMMA)
@@ -22811,7 +22821,7 @@ class MathExprParser ( Parser ):
 
                 self.state = 2979
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,213,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,214,self._ctx)
                 if la_ == 1:
                     self.state = 2977
                     self.match(MathExprParser.COMMA)
@@ -22821,7 +22831,7 @@ class MathExprParser ( Parser ):
 
                 self.state = 2983
                 self._errHandler.sync(self)
-                la_ = self._interp.adaptivePredict(self._input,214,self._ctx)
+                la_ = self._interp.adaptivePredict(self._input,215,self._ctx)
                 if la_ == 1:
                     self.state = 2981
                     self.match(MathExprParser.COMMA)
@@ -22933,6 +22943,10 @@ class MathExprParser ( Parser ):
 
     def indexExpr_sempred(self, localctx:IndexExprContext, predIndex:int):
             if predIndex == 14:
+                return self.precpred(self._ctx, 3)
+         
+
+            if predIndex == 15:
                 return self.precpred(self._ctx, 2)
          
 

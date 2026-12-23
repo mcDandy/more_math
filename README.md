@@ -218,8 +218,8 @@ You can also get the node from comfy manager under the name of More math.
 - `percentile(x, p, [dim])` / `prcnt`: percentile (`p` in `0..100`), globally or along one dimension.
 - `quantile(x, q, [dim])`: quantile (`q` in `0..1`), globally or along one dimension.
 - `moment(x, a, k)`: k-th moment around center `a`.
-- `cov(x, y)`: sample covariance of the flattened inputs.
-- `corr(x, y)` / `correlation`: Pearson correlation.
+- `cov(x, y, [dims])`: sample covariance globally or along one or more dimensions; without `dims` the flattened inputs must have the same number of elements.
+- `corr(x, y, [dims])` / `correlation`: Pearson correlation globally or along one or more dimensions.
 - `entropy(x)`: Shannon entropy of `softmax(x)` (`x` is treated as logits).
 - `any(x)`: `1.0` if any element is non-zero.
 - `all(x)`: `1.0` if all elements are non-zero.

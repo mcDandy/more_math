@@ -895,17 +895,19 @@ func2:
 		*/
 	| FLIP LPAREN expr COMMA expr RPAREN			# FlipFunc
 		/**
-		  cov(x, y) - computes the sample covariance of the flattened x and y (which must have the same number of elements)
-		  - x: first values; flattened
-		  - y: second values with the same number of elements
-		*/
-	| COV LPAREN expr COMMA expr RPAREN			# CovFunc
-		/**
-		  correlation(x, y) - computes the Pearson correlation coefficient between x and y
+		  cov(x, y, [dims]) - computes the sample covariance of x and y globally or along one or more dimensions; without dims the flattened inputs must have the same number of elements
 		  - x: first values
 		  - y: second values
+		  - dims: dimension or list of dimensions to reduce (default: all elements, flattened)
 		*/
-	| CORR LPAREN expr COMMA expr RPAREN			# CorrFunc
+	| COV LPAREN expr COMMA expr (COMMA expr)? RPAREN			# CovFunc
+		/**
+		  correlation(x, y, [dims]) - computes the Pearson correlation coefficient between x and y globally or along one or more dimensions
+		  - x: first values
+		  - y: second values
+		  - dims: dimension or list of dimensions to reduce (default: all elements)
+		*/
+	| CORR LPAREN expr COMMA expr (COMMA expr)? RPAREN			# CorrFunc
 		/**
 		  append(list, item) - adds item to the end of list. To join tensors along a dimension use concatenate(...)
 		  - list: list, tensor or value to extend

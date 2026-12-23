@@ -2903,6 +2903,21 @@ class UnifiedMathVisitor(MathExprVisitor):
         x = self._promote_to_tensor((yield ctx.expr(0))).float()
         y = self._promote_to_tensor((yield ctx.expr(1))).float()
 
+        if len(ctx.expr()) > 2:
+            dims = (yield ctx.expr(2))
+            x, y = torch.broadcast_tensors(x, y)
+            normalized_dims = self._normalize_dims(dims, x.ndim, ctx, "cov dimension")
+            n = math.prod(x.shape[dim] for dim in normalized_dims)
+            if n < 2:
+                reduced = set(normalized_dims)
+                out_shape = tuple(size for dim, size in enumerate(x.shape) if dim not in reduced)
+                return torch.zeros(out_shape, dtype=x.dtype, device=x.device)
+            dim_tuple = tuple(normalized_dims)
+            xm = x - torch.mean(x, dim=dim_tuple, keepdim=True)
+            ym = y - torch.mean(y, dim=dim_tuple, keepdim=True)
+            res = torch.sum(xm * ym, dim=dim_tuple) / (n - 1)
+            return res.item() if res.numel() == 1 else res
+
         x_flat = x.flatten()
         y_flat = y.flatten()
 
@@ -5769,6 +5784,16 @@ class UnifiedMathVisitor(MathExprVisitor):
         x = self._promote_to_tensor((yield ctx.expr(0))).float()
         y = self._promote_to_tensor((yield ctx.expr(1))).float()
         # Pearson correlation coefficient
+        if len(ctx.expr()) > 2:
+            dims = (yield ctx.expr(2))
+            x, y = torch.broadcast_tensors(x, y)
+            normalized_dims = self._normalize_dims(dims, x.ndim, ctx, "corr dimension")
+            dim_tuple = tuple(normalized_dims)
+            vx = x - torch.mean(x, dim=dim_tuple, keepdim=True)
+            vy = y - torch.mean(y, dim=dim_tuple, keepdim=True)
+            denom = torch.sqrt(torch.sum(vx ** 2, dim=dim_tuple)) * torch.sqrt(torch.sum(vy ** 2, dim=dim_tuple))
+            res = torch.sum(vx * vy, dim=dim_tuple) / denom
+            return res.item() if res.numel() == 1 else res
         vx = x - torch.mean(x)
         vy = y - torch.mean(y)
         corr = torch.sum(vx * vy) / (torch.sqrt(torch.sum(vx ** 2)) * torch.sqrt(torch.sum(vy ** 2)))

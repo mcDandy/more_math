@@ -107,6 +107,7 @@ unaryExpr:
 
 indexExpr:
 	indexExpr LBRACKET sliceElement (COMMA sliceElement)* RBRACKET	# IndexExp
+	| indexExpr LPAREN exprList? RPAREN		# CallExp
 	| atom								# ToAtom;
 
 sliceElement:
@@ -120,7 +121,7 @@ sliceElement:
 	| COLON						# SliceOnly
 	| expr							# IndexOnly;
 
-// Atoms: function calls, variable, number, constant, or parenthesized expression
+// Atoms: variable, number, constant, or parenthesized expression
 atom:
 	func0							# Func0Exp
 	| func1							# Func1Exp
@@ -144,7 +145,6 @@ atom:
 	| PIPE expr PIPE				# AbsExp
 	| LBRACKET (expr (COMMA expr)*)? RBRACKET	# ListExp
 	| LBRACE dictEntryList? RBRACE	# DictExp
-	| VARIABLE LPAREN exprList? RPAREN	# CallExp
 	| NONE							# NoneExp
 	| BREAK							# BreakExp
 	| CONTINUE						# ContinueExp;

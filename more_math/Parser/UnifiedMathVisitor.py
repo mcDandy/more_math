@@ -17,11 +17,11 @@ from comfy.nested_tensor import NestedTensor
 from comfy.model_management import throw_exception_if_processing_interrupted
 from comfy.k_diffusion import sampling as k_sampling
 from . import optical_flow_utils as ofu
-from .Func import LambdaFunction
+from .Func import FunctionValue, LambdaFunction, LiftedFunction, NativeFunction
 from antlr4 import TerminalNode
 
 from .antlr_router import get_antlr_modules
-_, _, MathExprVisitor = get_antlr_modules()
+_, MathExprParser, MathExprVisitor = get_antlr_modules()
 
 from ..helper_functions import generate_dim_variables
 from .noise_utils import NoiseUtils
@@ -347,7 +347,7 @@ def _apply_font_variations(fnt, weight, italic):
 
 
 class UnifiedMathVisitor(MathExprVisitor):
-    def __init__(self, variables, shape=None, device=None, functions=None, depth=0, state_storage=None):
+    def __init__(self, variables, shape=None, device=None, functions=None, depth=0, state_storage=None, allow_function_result=False):
 
         self.variables = variables
         self.spatial_variables = variables.copy()
@@ -358,6 +358,7 @@ class UnifiedMathVisitor(MathExprVisitor):
             self.device = device
         self.functions = functions if functions is not None else {}
         self.depth = depth
+        self.allow_function_result = allow_function_result
         self._scope_stack = []
         self._state_storage = state_storage if state_storage is not None else {}
         self._owned_tensors = weakref.WeakValueDictionary()
@@ -370,7 +371,9 @@ class UnifiedMathVisitor(MathExprVisitor):
         gen = tree.accept(self)
         if not inspect.isgenerator(gen):
             return gen
+        return self._run_generator(gen)
 
+    def _run_generator(self, gen):
         # Visitors yield child nodes instead of recursing, so deep scripts don't hit Python's recursion limit.
         # A ControlSignal is thrown into the waiting parent; loops and calls catch the ones they handle.
         stack = [gen]
@@ -410,10 +413,18 @@ class UnifiedMathVisitor(MathExprVisitor):
             raise ValueError("break/continue used outside of a loop")
         return last_result
 
+    def invoke_function(self, function, args, ctx=None):
+        if not isinstance(function, FunctionValue):
+            raise TypeError("Expected a function value")
+        return self._run_generator(self._invoke_function(function, args, ctx))
+
     def visitFoldedConstant(self, ctx):
         return ctx._folded_value
     def _is_tensor(self, val):
         return isinstance(val, torch.Tensor) or getattr(val, "is_nested", False)
+
+    def _is_function(self, val):
+        return isinstance(val, FunctionValue)
 
     def _is_plain_tensor(self, val):
         return isinstance(val, torch.Tensor)
@@ -445,6 +456,8 @@ class UnifiedMathVisitor(MathExprVisitor):
 
     def _truthy(self, value):
         """Truth of a branch condition: a tensor or list is true when any element is non-zero."""
+        if self._is_function(value):
+            raise ValueError("Call a function before using it as a condition")
         if self._is_nested_tensor(value):
             return any(self._truthy(t) for t in value.tensors)
         if self._is_plain_tensor(value):
@@ -454,6 +467,8 @@ class UnifiedMathVisitor(MathExprVisitor):
         return bool(value)
 
     def _where_value(self, condition, true_value, false_value):
+        if any(self._is_function(value) for value in (condition, true_value, false_value)):
+            raise ValueError("Call a function before using it in a tensor conditional")
         if self._is_tensor(condition) or self._is_tensor(true_value) or self._is_tensor(false_value):
             condition_tensor = self._promote_to_tensor(condition)
             if condition_tensor.dtype != torch.bool:
@@ -465,6 +480,8 @@ class UnifiedMathVisitor(MathExprVisitor):
         return text[1:-1].replace('\\n', '\n').replace('\\t', '\t').replace('\\r', '\r').replace('\\\\', '\\').replace('\\"', '"').replace("\\'", "'")
 
     def _promote_to_tensor(self, val):
+        if self._is_function(val):
+            raise ValueError("Call a function before using it as a tensor")
         if self._is_tensor(val):
             return val.contiguous()
         if self._is_list(val):
@@ -511,11 +528,27 @@ class UnifiedMathVisitor(MathExprVisitor):
             result = result.to(original_dtype)
         return result
 
+    def _lift_binary_operation(self, a, b, torch_op, scalar_op, ctx):
+        functions = [value for value in (a, b) if self._is_function(value)]
+        arity = functions[0].arity
+        if any(function.arity != arity for function in functions[1:]):
+            raise ValueError("Function operands must have the same number of arguments")
+        if any(isinstance(value, str) for value in (a, b)):
+            raise ValueError("Cannot combine a function with text; call the function first")
+        return LiftedFunction(arity, (a, b), torch_op, scalar_op, ctx)
+
     def _bin_op(self, a, b, torch_op, scalar_op, ctx):
         """
         Generic binary operation handler.
         """
         try:
+            if self._is_function(a) or self._is_function(b):
+                if self._is_plain_tensor(a) and a.numel() == 1:
+                    a = float(a.flatten()[0].item())
+                if self._is_plain_tensor(b) and b.numel() == 1:
+                    b = float(b.flatten()[0].item())
+                return self._lift_binary_operation(a, b, torch_op, scalar_op, ctx)
+
             # OPTIMIZATION: If one argument is MathDict and the other is scalar, apply directly
             # without recursive calls to _bin_op for each key
             if self._is_math_dict(a) and not self._is_math_dict(b):
@@ -600,6 +633,8 @@ class UnifiedMathVisitor(MathExprVisitor):
 
 
     def _unary_op(self, a, torch_op, scalar_op):
+        if self._is_function(a):
+            return LiftedFunction(a.arity, (a,), torch_op, scalar_op, None, unary=True)
         if self._is_math_dict(a):
             return self._map_math_dict(lambda value: self._unary_op(value, torch_op, scalar_op), a)
         if self._is_plain_tensor(a) and a.numel() == 1:
@@ -615,6 +650,8 @@ class UnifiedMathVisitor(MathExprVisitor):
         return scalar_op(a)
 
     def _reduction_op(self, val, torch_op, list_op):
+        if self._is_function(val):
+            raise ValueError("Call a function with sample values before reducing it")
         if self._is_plain_tensor(val):
             res = torch_op(val)
             if self._is_plain_tensor(res) and res.numel() == 1:
@@ -1130,6 +1167,9 @@ class UnifiedMathVisitor(MathExprVisitor):
     def visitAddExp(self, ctx):
         a = yield ctx.addExpr()
         b = yield ctx.mulExpr()
+
+        if self._is_function(a) or self._is_function(b):
+            return self._bin_op(a, b, torch.add, lambda a, b: a + b, ctx)
 
         if isinstance(a, str) or isinstance(b, str):
             return str(a) + str(b)
@@ -3241,9 +3281,10 @@ class UnifiedMathVisitor(MathExprVisitor):
         except ReturnSignal as signal:
             last_res = signal.value
 
-        if isinstance(last_res, LambdaFunction):
+        if self._is_function(last_res) and not self.allow_function_result:
             final = ctx.expr()
-            raise ValueError(f"{final.start.line}:{final.start.column}: the script ends with a lambda, but it has to end with a value; call it instead, e.g. f(V0)")
+            kind = "lambda" if isinstance(last_res, LambdaFunction) else "function"
+            raise ValueError(f"{final.start.line}:{final.start.column}: the script ends with a {kind}, but it has to end with a value; call it instead, e.g. f(V0)")
         return last_res
 
     def visitExprStatement(self, ctx):
@@ -3610,54 +3651,43 @@ class UnifiedMathVisitor(MathExprVisitor):
         }
         return None
 
+    def _callee_name(self, ctx):
+        """Variable name when a callee is exactly a variable, None when it has to be evaluated."""
+        node = ctx
+        while not isinstance(node, TerminalNode) and node.getChildCount() == 1:
+            node = node.getChild(0)
+        if isinstance(node, TerminalNode) and node.getSymbol().type == MathExprParser.VARIABLE:
+            return node.getText()
+        return None
+
     def visitCallExp(self, ctx):
         throw_exception_if_processing_interrupted()
-        func_name = ctx.VARIABLE().getText()
+        callee = ctx.indexExpr()
+        func_name = self._callee_name(callee)
 
-        # 1) Pokud proměnná existuje a je to lambda uložená v variables, aplikuj ji
-        if func_name in self.variables and isinstance(self.variables[func_name], LambdaFunction):
-            lam = self.variables[func_name]
-            # vyhodnotit argumenty
-            args = []
-            if ctx.exprList():
-                for e in ctx.exprList().expr():
-                    args.append((yield e))
+        # A computed callee, like V[0](X) or (V0 * 2)(X), is evaluated; a plain name is looked up
+        function = None
+        if func_name is None:
+            function = yield callee
 
-            if len(args) != len(lam.params):
-                raise ValueError(
-                    f"{ctx.start.line}:{ctx.start.column}: Lambda expects {len(lam.params)} arguments, got {len(args)}"
-                )
+        args = []
+        if ctx.exprList():
+            for e in ctx.exprList().expr():
+                args.append((yield e))
 
-            # připrav nový scope na základě uzávěrky
-            new_vars = lam.env.copy()
-            for i, p in enumerate(lam.params):
-                new_vars[p] = args[i]
+        if func_name is None:
+            if not self._is_function(function):
+                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {callee.getText()} is not callable")
+            return (yield from self._invoke_function(function, args, ctx))
 
-            # push/pop scope stejným stylem jako pro pojmenované funkce
-            self._scope_stack.append(self.variables)
-            self.variables = new_vars
-            self.depth += 1
-            self.variables["depth"] = float(self.depth)
-            try:
-                return (yield lam.body)
-            except ReturnSignal as signal:
-                return signal.value
-            except (BreakSignal, ContinueSignal):
-                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: break/continue outside of a loop in lambda body")
-            finally:
-                self.variables = self._scope_stack.pop()
-                self.depth -= 1
-
+        # 1) callable held in a variable: lambda, native function, or lifted function
+        stored = self.variables[func_name] if func_name in self.variables else None
+        if isinstance(stored, FunctionValue):
+            return (yield from self._invoke_function(stored, args, ctx, func_name))
         # 2) existující uživatelské funkce (bez změn)
         if func_name in self.functions:
             func_def = self.functions[func_name]
             params = func_def["params"]
-
-            # Evaluate arguments
-            args = []
-            if ctx.exprList():
-                for e in ctx.exprList().expr():
-                    args.append((yield e))
 
             if len(args) != len(params):
                 raise ValueError(f"{ctx.start.line}:{ctx.start.column}: Function '{func_name}' expects {len(params)} arguments, got {len(args)}"
@@ -4795,6 +4825,8 @@ class UnifiedMathVisitor(MathExprVisitor):
             a = int(a.flatten()[0].item())
         if self._is_tensor(b) and b.numel() == 1:
             b = int(b.flatten()[0].item())
+        if self._is_function(a) or self._is_function(b):
+            return self._lift_binary_operation(a, b, torch_op, scalar_op, ctx)
 
         # Handle tensor-list combinations
         if self._is_tensor(a) and self._is_list(b):
@@ -6574,15 +6606,31 @@ class UnifiedMathVisitor(MathExprVisitor):
             result = result + (coordinates - midpoint[dim]) * (coefficient / length_squared)
         return result
 
-    def _invoke_math_lambda(self, function, value, ctx, name):
-        if not isinstance(function, LambdaFunction):
-            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} must be a lambda")
-        if len(function.params) != 1:
-            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} lambda must take exactly one argument")
+    def _invoke_function(self, function, args, ctx=None, name="function"):
+        if len(args) != function.arity:
+            label = "Lambda" if isinstance(function, LambdaFunction) else "Function"
+            prefix = f"{ctx.start.line}:{ctx.start.column}: " if ctx is not None else ""
+            raise ValueError(f"{prefix}{label} expects {function.arity} arguments, got {len(args)}")
+
+        if isinstance(function, NativeFunction):
+            return function.function(*args)
+
+        if isinstance(function, LiftedFunction):
+            values = []
+            for operand in function.operands:
+                if self._is_function(operand):
+                    values.append((yield from self._invoke_function(operand, args, ctx, name)))
+                else:
+                    values.append(operand)
+
+            if function.unary:
+                return self._unary_op(values[0], function.torch_op, function.scalar_op)
+            return self._bin_op(values[0], values[1], function.torch_op, function.scalar_op, function.context or ctx)
 
         self._scope_stack.append(self.variables)
         self.variables = function.env.copy()
-        self.variables[function.params[0]] = value
+        for param, value in zip(function.params, args):
+            self.variables[param] = value
         self.depth += 1
         self.variables["depth"] = float(self.depth)
         try:
@@ -6590,10 +6638,18 @@ class UnifiedMathVisitor(MathExprVisitor):
         except ReturnSignal as signal:
             return signal.value
         except (BreakSignal, ContinueSignal):
-            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: break/continue outside of a loop in {name} lambda")
+            prefix = f"{ctx.start.line}:{ctx.start.column}: " if ctx is not None else ""
+            raise ValueError(f"{prefix}break/continue outside of a loop in {name}")
         finally:
             self.variables = self._scope_stack.pop()
             self.depth -= 1
+
+    def _invoke_math_lambda(self, function, value, ctx, name):
+        if not self._is_function(function):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} must be a lambda or function")
+        if function.arity != 1:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} lambda must take exactly one argument")
+        return (yield from self._invoke_function(function, [value], ctx, name))
 
     def visitGradientFunc(self, ctx):
         shape = self._normalize_shape_arg((yield ctx.expr(0)), ctx, "gradient shape")

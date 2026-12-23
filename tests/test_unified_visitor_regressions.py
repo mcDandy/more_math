@@ -84,6 +84,53 @@ def test_lambda_calls_require_exact_argument_count(call):
         _visit(f"f = (x) -> x; {call}", {})
 
 
+def test_lambda_arithmetic_and_unary_math_lift_to_functions():
+    result = _visit("f = (x) -> x * 2; g = (x) -> x + 1; h = sin(f + g); h([0, 1])", {})
+
+    assert result == pytest.approx([math.sin(1), math.sin(4)])
+    result = _visit("f = (x) -> x * 2; g = 1 + f; g([0, 1])", {})
+    assert result == [1, 3]
+
+
+def test_lambda_functions_can_accept_and_return_functions():
+    result = _visit(
+        "compose = (f, g) -> (x) -> f(g(x)); "
+        "f = (x) -> x * 2; g = (x) -> x + 1; "
+        "h = compose(f, g); h([0, 1])",
+        {},
+    )
+
+    assert result == [2, 4]
+
+
+def test_any_expression_can_be_called():
+    assert _visit("((t) -> t + 1)(3)", {}) == 4
+    assert _visit("f = (x) -> x * 2; (f + f)(3)", {}) == 12
+    assert _visit("fs = [(x) -> x + 10, (x) -> x + 20]; fs[1](0)", {}) == 20
+    assert _visit("f = (x) -> (x) -> x * 3; f(2)(5)", {}) == 15
+
+
+@pytest.mark.parametrize("call", ("(1 + 2)(3)", "sin(0.5)(2)"))
+def test_computed_callee_must_be_callable(call):
+    with pytest.raises(ValueError, match="is not callable"):
+        _visit(call, {})
+
+
+def test_function_arithmetic_rejects_mixed_arities_and_text():
+    with pytest.raises(ValueError, match="same number of arguments"):
+        _visit("f = (x) -> x; g = (x, y) -> x + y; f + g", {})
+
+    with pytest.raises(ValueError, match="Cannot combine a function with text"):
+        _visit('f = (x) -> x; f + "value"', {})
+
+
+def test_combining_a_function_with_values_yields_a_function():
+    assert _visit("f = (x) -> x * 2; (f + [1, 2])([10, 20])", {}) == [21, 42]
+    assert _visit("f = (x) -> x * 2; ([10, 20] + f)([1, 2])", {}) == [12, 24]
+    assert _visit("f = (x) -> x * 2; h = f + [[1, 2], [3, 4]]; h(1)", {}) == [[3, 4], [5, 6]]
+    assert _visit("f = (x) -> x * 2; h = f + [1, 2]; sum(h([1, 2]))", {}) == pytest.approx(9.0)
+
+
 class UnregisteredCurve(CurveInput):
     """Curve type that CurveInput.from_raw passes through unchanged and cannot rebuild."""
 

@@ -17,6 +17,16 @@ def remove_dead_code(tree):
     return tree
 
 
+def _callee_name(call):
+    """Name of a call's variable callee, or None when the callee is an expression we cannot follow."""
+    node = call.indexExpr()
+    while not isinstance(node, TerminalNode) and node.getChildCount() == 1:
+        node = node.getChild(0)
+    if isinstance(node, TerminalNode) and node.getSymbol().type == P.VARIABLE:
+        return node.getText()
+    return None
+
+
 class _DeadCode:
     def __init__(self, tree):
         self.tree = tree
@@ -60,7 +70,8 @@ class _DeadCode:
             for name, expr in assignments:
                 changed |= self.flow(name, self.value(expr))
             for call in self.calls:
-                lams, fns, _ = self.resolve(call.VARIABLE().getText())
+                name = _callee_name(call)
+                lams, fns, _ = self.resolve(name) if name else (set(), [], True)
                 args = call.exprList().expr() if call.exprList() else []
                 targets = [_params(lam) for lam in lams] + [params for fn in fns for params, _ in self.defs[fn]]
                 for params in targets:
@@ -148,7 +159,8 @@ class _DeadCode:
                 reads |= self.scan(n.block() or n.expr())[0] - set(_params(n))
                 continue
             if isinstance(n, P.CallExpContext):
-                lams, fns, unknown = self.resolve(n.VARIABLE().getText())
+                name = _callee_name(n)
+                lams, fns, unknown = self.resolve(name) if name else (set(), [], True)
                 effect |= unknown or any(self.lambda_effect[lam] for lam in lams) or any(self.fn_effect[fn] for fn in fns)
                 for fn in fns:
                     reads |= self.fn_reads[fn]

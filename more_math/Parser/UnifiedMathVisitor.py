@@ -2433,13 +2433,85 @@ class UnifiedMathVisitor(MathExprVisitor):
             print(f"Scalar/List: {tsr}")
         return tsr
 
+    def _stft_window(self, template, win_length, window, ctx, name):
+        constructors = {
+            "hann": torch.hann_window,
+            "hamming": torch.hamming_window,
+            "blackman": torch.blackman_window,
+            "bartlett": torch.bartlett_window,
+        }
+        if window is None or isinstance(window, str):
+            window_name = "hann" if window is None else window.strip().lower()
+            if window_name == "rectangular":
+                return torch.ones(win_length, device=template.device, dtype=template.dtype)
+            if window_name not in constructors:
+                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} window must be hann, hamming, blackman, bartlett, rectangular or a tensor, got '{window_name}'")
+            return constructors[window_name](win_length, device=template.device, dtype=template.dtype)
+        return self._promote_to_tensor(window).to(device=template.device, dtype=template.dtype)
+
+    def visitStftFunc(self, ctx):
+        signal = self._promote_to_tensor((yield ctx.expr(0)))
+        n_fft = self._to_int((yield ctx.expr(1)), ctx, "stft n_fft", strict=True)
+        if n_fft <= 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: stft n_fft must be positive")
+        hop_length = self._to_int((yield ctx.expr(2)), ctx, "stft hop_length", strict=True) if len(ctx.expr()) > 2 else None
+        if hop_length is not None and hop_length <= 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: stft hop_length must be positive")
+        win_length = self._to_int((yield ctx.expr(3)), ctx, "stft win_length", strict=True) if len(ctx.expr()) > 3 else n_fft
+        if win_length <= 0 or win_length > n_fft:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: stft win_length must be between 1 and n_fft")
+        window_arg = (yield ctx.expr(4)) if len(ctx.expr()) > 4 else None
+        window = self._stft_window(signal, win_length, window_arg, ctx, "stft")
+        return torch.stft(
+            signal,
+            n_fft,
+            hop_length=hop_length,
+            win_length=win_length,
+            window=window,
+            center=True,
+            normalized=False,
+            onesided=True,
+            return_complex=True,
+        )
+
+    def visitIstftFunc(self, ctx):
+        spectrum = self._promote_to_tensor((yield ctx.expr(0)))
+        n_fft = self._to_int((yield ctx.expr(1)), ctx, "istft n_fft", strict=True)
+        if n_fft <= 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: istft n_fft must be positive")
+        hop_length = self._to_int((yield ctx.expr(2)), ctx, "istft hop_length", strict=True) if len(ctx.expr()) > 2 else None
+        if hop_length is not None and hop_length <= 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: istft hop_length must be positive")
+        win_length = self._to_int((yield ctx.expr(3)), ctx, "istft win_length", strict=True) if len(ctx.expr()) > 3 else n_fft
+        if win_length <= 0 or win_length > n_fft:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: istft win_length must be between 1 and n_fft")
+        window_arg = (yield ctx.expr(4)) if len(ctx.expr()) > 4 else None
+        window = self._stft_window(spectrum.real, win_length, window_arg, ctx, "istft")
+        length = self._to_int((yield ctx.expr(5)), ctx, "istft length", strict=True) if len(ctx.expr()) > 5 else None
+        return torch.istft(
+            spectrum,
+            n_fft,
+            hop_length=hop_length,
+            win_length=win_length,
+            window=window,
+            center=True,
+            normalized=False,
+            onesided=True,
+            length=length,
+        )
+
     def visitSfftFunc(self, ctx):
         old_vars = self.variables
         self.variables = self.spatial_variables.copy()
         try:
-            val = self._promote_to_tensor((yield ctx.expr()))
+            val = self._promote_to_tensor((yield ctx.expr(0)))
             dims = tuple(range(val.ndim))
-            return torch.fft.fftn(val, dim=dims)
+            if len(ctx.expr()) > 1:
+                dims = tuple(self._normalize_dims((yield ctx.expr(1)), val.ndim, ctx, "fft dimension"))
+            norm = str((yield ctx.expr(2))).strip().lower() if len(ctx.expr()) > 2 else "backward"
+            if norm not in ("backward", "forward", "ortho"):
+                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: fft norm must be backward, forward or ortho, got '{norm}'")
+            return torch.fft.fftn(val, dim=dims, norm=norm)
         finally:
             self.variables = old_vars
 
@@ -2465,7 +2537,12 @@ class UnifiedMathVisitor(MathExprVisitor):
 
         shape_to_use = self.shape if self.shape else (1, 1, 1, 1)
         if len(ctx.expr()) > 1:
-            shape_to_use = (yield ctx.expr(1))
+            shape_to_use = self._normalize_shape_arg((yield ctx.expr(1)), ctx, "ifft shape")
+        has_dims = len(ctx.expr()) > 2
+        dims_arg = (yield ctx.expr(2)) if has_dims else None
+        norm = str((yield ctx.expr(3))).strip().lower() if len(ctx.expr()) > 3 else "backward"
+        if norm not in ("backward", "forward", "ortho"):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: ifft norm must be backward, forward or ortho, got '{norm}'")
         ndim = len(shape_to_use)
         dim_names = ["x", "y", "z", "w", "v", "u"]
 
@@ -2501,8 +2578,8 @@ class UnifiedMathVisitor(MathExprVisitor):
 
         try:
             val = self._promote_to_tensor((yield ctx.expr(0)))
-            dims = tuple(range(val.ndim))
-            return torch.fft.ifftn(val, dim=dims).real
+            dims = tuple(self._normalize_dims(dims_arg, val.ndim, ctx, "ifft dimension")) if has_dims else tuple(range(val.ndim))
+            return torch.fft.ifftn(val, dim=dims, norm=norm).real
         finally:
             self.variables = old_vars
 

@@ -668,10 +668,31 @@ func1:
 		*/
 	| ENTROPY LPAREN expr (COMMA expr)? RPAREN	# EntropyFunc
 		/**
-		  fft(x) - computes  fast Fourier transform of x
-		  - x: tensor, transformed over all dimensions
+		  fft(x, [dims], [norm]) - computes the fast Fourier transform of x
+		  - x: tensor to transform
+		  - dims: dimension or list of dimensions to transform (default: all)
+		  - norm: normalization: backward (default), forward or ortho
 		*/
-	| SFFT LPAREN expr RPAREN			# SfftFunc
+	| SFFT LPAREN expr (COMMA expr (COMMA expr)?)? RPAREN	# SfftFunc
+		/**
+		  stft(x, n_fft, [hop_length], [win_length], [window]) - returns a centered, one-sided complex short-time Fourier transform
+		  - x: real-valued signal; the last dimension is time
+		  - n_fft: FFT size; output has n_fft // 2 + 1 frequency bins
+		  - hop_length: distance between adjacent frames (default: n_fft // 4)
+		  - win_length: window length, no larger than n_fft (default: n_fft)
+		  - window: hann (default), hamming, blackman, bartlett, rectangular or a one-dimensional window tensor
+		*/
+	| STFT LPAREN expr COMMA expr (COMMA expr (COMMA expr (COMMA expr)?)?)? RPAREN	# StftFunc
+		/**
+		  istft(x, n_fft, [hop_length], [win_length], [window], [length]) - reconstructs a real signal from a one-sided complex short-time Fourier transform
+		  - x: complex STFT with frequency and frame dimensions last
+		  - n_fft: FFT size used by stft()
+		  - hop_length: distance between adjacent frames (default: n_fft // 4)
+		  - win_length: window length used by stft() (default: n_fft)
+		  - window: window used by stft(); supports the same names and tensor values (default: hann)
+		  - length: optional output length; without it, the length is inferred from the frames
+		*/
+	| ISTFT LPAREN expr COMMA expr (COMMA expr (COMMA expr (COMMA expr (COMMA expr)?)?)?)? RPAREN	# IstftFunc
 		/**
 		  dilate(x, [kernel_size], [iterations]) - applies morphological dilation to x with a square kernel (default size 3).
 		  - x: mask or image with values 0-1
@@ -1293,11 +1314,13 @@ func3:
 		*/
 	| CROP LPAREN expr COMMA expr COMMA expr RPAREN		# CropFunc
 		/**
-		  ifft(x, [shape]) - inverse fast Fourier transform of x. shape (defaults to the node's tensor shape) sizes the K/Kx/Ky/.../frequency variables made available while evaluating x, it does not resize x itself.
+		  ifft(x, [shape], [dims], [norm]) - computes the inverse fast Fourier transform of x. shape (defaults to the node's tensor shape) sizes the K/Kx/Ky/.../frequency variables made available while evaluating x, it does not resize x itself.
 		  - x: spectrum to transform back; may use the K/Kx/Ky/frequency variables
 		  - shape: shape used for the K/Kx/Ky frequency variables (default: the node's input shape)
+		  - dims: dimension or list of dimensions to transform (default: all)
+		  - norm: normalization: backward (default), forward or ortho
 		*/
-	| SIFFT LPAREN expr (COMMA expr)? RPAREN		# SifftFunc
+	| SIFFT LPAREN expr (COMMA expr (COMMA expr (COMMA expr)?)?)? RPAREN	# SifftFunc
 		/**
 		  irfft(x, [n], [dim]) - computes the inverse one-dimensional real FFT along dim (default: last dimension)
 		  - x: complex half-spectrum, e.g. from rfft()
@@ -2046,6 +2069,8 @@ SIGM_LAPLACE: 'sigm_laplace';
 CLAMP: 'clamp';
 SFFT: 'fft';
 SIFFT: 'ifft';
+STFT: 'stft';
+ISTFT: 'istft';
 ANGL: 'angle';
 PRNT: 'print';
 PRINT_SHAPE: 'print_shape' | 'pshp';

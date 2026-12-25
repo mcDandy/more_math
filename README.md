@@ -342,8 +342,10 @@ You can also get the node from comfy manager under the name of More math.
 ---
 
 ### 5) Frequency Domain (FFT)
-- `fft(x)`: fast Fourier transform across all dimensions.
-- `ifft(x, [shape])`: inverse FFT.
+- `fft(x, [dims], [norm])`: fast Fourier transform across all dimensions by default; `dims` may be one dimension or a list. `norm` is `backward` (default), `forward` or `ortho`.
+- `ifft(x, [shape], [dims], [norm])`: inverse FFT; `shape` still sets frequency variables only, `dims` selects transform dimensions, and `norm` is `backward` (default), `forward` or `ortho`.
+- `stft(x, n_fft, [hop_length], [win_length], [window])`: centered, one-sided complex short-time Fourier transform along the last axis. Defaults: hop `n_fft // 4`, window length `n_fft`, and Hann window. Window may be `hann`, `hamming`, `blackman`, `bartlett`, `rectangular`, or a 1D tensor.
+- `istft(x, n_fft, [hop_length], [win_length], [window], [length])`: reconstructs a real signal from `stft`; use the same FFT, hop, window length, and window. Optional `length` sets the reconstructed signal length.
 - `rfft(x, [dim])`: real-input FFT along `dim` (defaults to the last dimension).
 - `irfft(x, [n], [dim])`: inverse real FFT; `n` and `dim` are optional.
 - `angle(x)`: phase angle of complex values.

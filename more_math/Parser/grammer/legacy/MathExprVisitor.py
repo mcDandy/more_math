@@ -969,6 +969,16 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#StftFunc.
+    def visitStftFunc(self, ctx:MathExprParser.StftFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#IstftFunc.
+    def visitIstftFunc(self, ctx:MathExprParser.IstftFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#DilateFunc.
     def visitDilateFunc(self, ctx:MathExprParser.DilateFuncContext):
         return self.visitChildren(ctx)

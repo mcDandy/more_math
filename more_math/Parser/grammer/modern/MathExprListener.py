@@ -1736,6 +1736,24 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#StftFunc.
+    def enterStftFunc(self, ctx:MathExprParser.StftFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#StftFunc.
+    def exitStftFunc(self, ctx:MathExprParser.StftFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#IstftFunc.
+    def enterIstftFunc(self, ctx:MathExprParser.IstftFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#IstftFunc.
+    def exitIstftFunc(self, ctx:MathExprParser.IstftFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#DilateFunc.
     def enterDilateFunc(self, ctx:MathExprParser.DilateFuncContext):
         pass

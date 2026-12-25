@@ -1211,3 +1211,30 @@ def test_flatten_and_unique_accept_a_dimension():
     assert _visit("flatten(cube)", {"cube": cube}).numel() == 8
     rows = torch.tensor([[1, 2], [1, 2], [3, 4]])
     assert _visit("unique(rows, 0)", {"rows": rows}).tolist() == [[1, 2], [3, 4]]
+
+
+def test_fft_ifft_dimensions_and_normalization():
+    values = torch.arange(12, dtype=torch.float32).reshape(3, 4)
+    transformed = _visit('fft(values, 1, "ortho")', {"values": values})
+    torch.testing.assert_close(transformed, torch.fft.fftn(values, dim=(1,), norm="ortho"))
+    transformed = _visit('fft(values, [0, 1], "forward")', {"values": values})
+    torch.testing.assert_close(transformed, torch.fft.fftn(values, dim=(0, 1), norm="forward"))
+
+    spectrum = torch.fft.fftn(values, dim=(0,), norm="forward")
+    restored = _visit('ifft(spectrum, [3, 4], 0, "forward")', {"spectrum": spectrum})
+    torch.testing.assert_close(restored, torch.fft.ifftn(spectrum, dim=(0,), norm="forward").real)
+
+    with pytest.raises(ValueError, match="fft norm"):
+        _visit('fft(values, 1, "invalid")', {"values": values})
+
+
+def test_stft_istft_round_trip_with_window_options():
+    signal = torch.randn(2, 64)
+    spectrum = _visit('stft(signal, 16, 4, 12, "hann")', {"signal": signal})
+    assert spectrum.shape == (2, 9, 17)
+
+    restored = _visit(
+        'istft(spectrum, 16, 4, 12, "hann", 64)',
+        {"spectrum": spectrum},
+    )
+    torch.testing.assert_close(restored, signal, atol=1e-5, rtol=1e-5)

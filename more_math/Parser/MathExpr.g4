@@ -1313,13 +1313,15 @@ func3:
 		*/
 	| BLEND LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# BlendFunc
 		/**
-		  interp(x, xs, ys, [mode]) - keyframe interpolation: the value at x of the curve through the points (xs, ys), holding the first/last value outside the keys. Modes: linear (default), smooth (eases in and out of every key), step (holds a value until the next key)
+		  interp(x, xs, ys, [mode], [extrapolation], [closed]) - keyframe interpolation: the value at x of the curve through the points (xs, ys). Modes: linear (default), smooth (eases in and out of every key), step (holds a value until the next key)
 		  - x: position such as a frame index; a number or tensor
 		  - xs: key positions
 		  - ys: values at the keys; they may be tensors (e.g. images) when x is a number
 		  - mode: "linear", "smooth" or "step" (default: "linear")
+		  - extrapolation: "clamp" holds the first and last values outside the keys, "linear" continues the first and last segments (default: clamp)
+		  - closed: truthy to loop the keys: x wraps by the period between the first and last key instead of clamping or extrapolating (default: false)
 		*/
-	| INTERP LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# InterpFunc
+	| INTERP LPAREN expr COMMA expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN	# InterpFunc
 		/**
 		  sigm_karras(steps, sigma_min, sigma_max, [rho]) - Karras noise schedule: steps sigmas from sigma_max down to sigma_min, followed by a final 0
 		  - steps: number of sampling steps
@@ -1456,8 +1458,8 @@ func3:
 		  - shape: output sample shape
 		  - start: spatial start point, one coordinate per shape dimension
 		  - end: spatial end point, one coordinate per shape dimension
-		  - curve: optional one-argument lambda receiving the full shape-sized position batch as component fields or a tensor with a trailing coordinate dimension and returning new positions in the same form
 		  - generator: optional one-argument lambda called once with the full curve output (or normalized, rotated positions if curve is omitted), returning a scalar tensor shaped like shape with one value per sample
+		  - curve: optional one-argument lambda receiving the full shape-sized position batch as component fields or a tensor with a trailing coordinate dimension and returning new positions in the same form
 		  - rotation: optional list of plane-rotation angles in radians, applied after normalization; omitted angles are zero
 		  - lambdas run in curve-then-generator order and pass their input through when omitted
 		  */
@@ -1491,19 +1493,22 @@ func3:
 		  */
 	| TRANSFORM_POINTS LPAREN expr COMMA expr RPAREN # TransformPointsFunc
 		/**
-		  rasterize_points(points, shape, [values]) - rounds in-bounds grid-index coordinates to nearest cells and sums values into a float field shaped like shape; outside points are ignored.
+		  rasterize_points(points, shape, [values], [mode]) - rounds in-bounds grid-index coordinates to nearest cells and sums values into a float field shaped like shape; outside points are ignored.
 		  - points: coordinate tensor shaped [point_count, rank(shape)] in grid-index units
 		  - shape: output grid dimension sizes
 		  - values: optional scalar or one value per point; defaults to 1 per point
+		  - mode: how points landing on the same cell combine: "sum", "max" or "min" (default: sum)
 		  */
-	| RASTERIZE_POINTS LPAREN expr COMMA expr (COMMA expr)? RPAREN # RasterizePointsFunc
+	| RASTERIZE_POINTS LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? RPAREN # RasterizePointsFunc
 		/**
-		  resample_curve(points, count, [smooth]) - resamples an ordered polyline to count points at even arc-length intervals, returning a float tensor shaped [count, point_dimension].
+		  resample_curve(points, count, [smooth], [max_samples], [closed]) - resamples an ordered polyline to count points at even arc-length intervals, returning a float tensor shaped [count, point_dimension].
 		  - points: ordered point tensor shaped [point_count, point_dimension]
 		  - count: nonnegative number of output points
 		  - smooth: value from 0 to 1; 0 uses linear interpolation, 1 uses centripetal Catmull-Rom smoothing, and intermediate values blend between them (default: 0)
+		  - max_samples: optional cap on the total smoothing samples; values below 1 use about one spline sample per grid cell (default: 0)
+		  - closed: truthy to treat the points as a cyclic path so smoothing wraps through the closing segment (default: false)
 		  */
-	| RESAMPLE_CURVE LPAREN expr COMMA expr (COMMA expr)? RPAREN # ResampleCurveFunc
+	| RESAMPLE_CURVE LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN # ResampleCurveFunc
 		/**
 		  bezier(points, t) - evaluates a Bezier curve and returns points shaped [*t.shape, point_dimension].
 		  - points: control points shaped [control_point_count, point_dimension]
@@ -1511,49 +1516,80 @@ func3:
 		  */
 	| BEZIER LPAREN expr COMMA expr RPAREN # BezierFunc
 		/**
-		  curve_distance(points, shape, [smooth]) - returns the Euclidean distance to the nearest point on a polyline for each grid point.
+		  curve_distance(points, shape, [smooth], [max_samples]) - returns the Euclidean distance to the nearest point on a polyline for each grid point.
 		  - points: ordered curve vertices shaped [point_count, rank(shape)] in grid-index coordinates
 		  - shape: output grid dimensions
 		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
+		  - max_samples: optional cap on the total smoothing samples; values below 1 use about one spline sample per grid cell (default: 0)
 		  */
-	| CURVE_DISTANCE LPAREN expr COMMA expr (COMMA expr)? RPAREN # CurveDistanceFunc
+	| CURVE_DISTANCE LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? RPAREN # CurveDistanceFunc
 		/**
-		  curve_vector(points, shape, [smooth]) - returns the vector from each grid point toward its nearest point on a polyline.
+		  curve_vector(points, shape, [smooth], [max_samples]) - returns the vector from each grid point toward its nearest point on a polyline.
 		  - points: ordered curve vertices shaped [point_count, rank(shape)] in grid-index coordinates
 		  - shape: output grid dimensions
 		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
+		  - max_samples: optional cap on the total smoothing samples; values below 1 use about one spline sample per grid cell (default: 0)
 		  - result shape is [*shape, rank(shape)]; vector magnitudes equal curve_distance
 		  */
-	| CURVE_VECTOR LPAREN expr COMMA expr (COMMA expr)? RPAREN # CurveVectorFunc
+	| CURVE_VECTOR LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? RPAREN # CurveVectorFunc
 		/**
-		  curve_tangent(points, shape, [smooth]) - returns the unit direction along a polyline at each grid point's nearest point.
+		  curve_tangent(points, shape, [smooth], [max_samples]) - returns the unit direction along a polyline at each grid point's nearest point.
 		  - points: ordered curve vertices shaped [point_count, rank(shape)] in grid-index coordinates
 		  - shape: output grid dimensions
 		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
+		  - max_samples: optional cap on the total smoothing samples; values below 1 use about one spline sample per grid cell (default: 0)
 		  - result shape is [*shape, rank(shape)]; cells whose curve has no direction get a zero vector
 		  */
-	| CURVE_TANGENT LPAREN expr COMMA expr (COMMA expr)? RPAREN # CurveTangentFunc
+	| CURVE_TANGENT LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? RPAREN # CurveTangentFunc
 		/**
-		  polygon_distance(points, shape, [smooth]) - returns the signed distance from each grid point to a closed polyline, negative inside and positive outside.
+		  curve_parameter(points, shape, [smooth], [max_samples]) - returns the normalized position along the curve of each grid point's nearest curve point.
+		  - points: ordered curve vertices shaped [point_count, rank(shape)] in grid-index coordinates
+		  - shape: output grid dimensions
+		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
+		  - max_samples: optional cap on the total smoothing samples; values below 1 use about one spline sample per grid cell (default: 0)
+		  - result shape is [*shape]; cells measure 0 at the first vertex and 1 at the last
+		  */
+	| CURVE_PARAMETER LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? RPAREN # CurveParameterFunc
+		/**
+		  curve_normal(points, shape, [smooth], [max_samples]) - returns the unit vector perpendicular to the curve at each grid point's nearest point.
+		  - points: ordered curve vertices shaped [point_count, rank(shape)] in grid-index coordinates
+		  - shape: output grid dimensions
+		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
+		  - max_samples: optional cap on the total smoothing samples; values below 1 use about one spline sample per grid cell (default: 0)
+		  - shape must be rank 2; result shape is [*shape, 2] and the normal is the curve_tangent turned a quarter turn counterclockwise
+		  */
+	| CURVE_NORMAL LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? RPAREN # CurveNormalFunc
+		/**
+		  polygon_distance(points, shape, [smooth], [max_samples]) - returns the signed distance from each grid point to a closed polyline, negative inside and positive outside.
 		  - points: polygon vertices shaped [point_count, 2] in grid-index coordinates; the path closes from the last vertex back to the first
 		  - shape: output grid dimensions; must be rank 2 to measure inside and outside
 		  - smooth: value from 0 to 1; 0 follows the straight edges, 1 follows a centripetal Catmull-Rom spline through the vertices, and intermediate values blend between them (default: 0)
+		  - max_samples: optional cap on the total smoothing samples; values below 1 use about one spline sample per grid cell (default: 0)
 		  */
-	| POLYGON_DISTANCE LPAREN expr COMMA expr (COMMA expr)? RPAREN # PolygonDistanceFunc
+	| POLYGON_DISTANCE LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? RPAREN # PolygonDistanceFunc
 		/**
-		  curve_nearest(points, query, [smooth]) - returns the nearest point on a polyline for each query point, shaped like query.
+		  curve_nearest(points, query, [smooth], [max_samples]) - returns the nearest point on a polyline for each query point, shaped like query.
 		  - points: ordered curve vertices shaped [point_count, point_dimension]
 		  - query: points to measure shaped [query_count, point_dimension]
 		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
+		  - max_samples: optional cap on the total smoothing samples; values below 1 use about one spline sample per grid cell (default: 0)
 		  - distance to the curve is norm(result - query)
 		  */
-	| CURVE_NEAREST LPAREN expr COMMA expr (COMMA expr)? RPAREN # CurveNearestFunc
+	| CURVE_NEAREST LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? RPAREN # CurveNearestFunc
 		/**
-		  catmull_rom(points, t) - evaluates a centripetal Catmull-Rom spline through the points and returns points shaped [*t.shape, point_dimension].
+		  curve_length(points, [smooth], [max_samples]) - returns the arc length of an ordered polyline as a scalar.
+		  - points: ordered curve vertices shaped [point_count, point_dimension] in grid-index coordinates
+		  - smooth: value from 0 to 1; 0 follows the straight polyline, 1 follows a centripetal Catmull-Rom spline through the points, and intermediate values blend between them (default: 0)
+		  - max_samples: optional cap on the total smoothing samples; values below 1 use about one spline sample per grid cell (default: 0)
+		  */
+	| CURVE_LENGTH LPAREN expr (COMMA expr)? (COMMA expr)? RPAREN # CurveLengthFunc
+		/**
+		  catmull_rom(points, t, [closed]) - evaluates a centripetal Catmull-Rom spline through the points and returns points shaped [*t.shape, point_dimension].
 		  - points: spline vertices shaped [point_count, point_dimension] with at least two points
 		  - t: scalar, list, or tensor of curve parameters; 0 gives the first point, 1 gives the last, and values outside 0..1 extrapolate
+		  - closed: truthy to treat the points as a cyclic path; t then wraps around instead of extrapolating (default: false)
 		  */
-	| CATMULL_ROM LPAREN expr COMMA expr RPAREN # CatmullRomFunc
+	| CATMULL_ROM LPAREN expr COMMA expr (COMMA expr)? RPAREN # CatmullRomFunc
 		/**
 		   gather(x, dim, indices) - gathers elements of x along dim at the given indices.
 		   - x: source tensor
@@ -2281,6 +2317,9 @@ BEZIER: 'bezier';
 CURVE_DISTANCE: 'curve_distance';
 CURVE_VECTOR: 'curve_vector';
 CURVE_TANGENT: 'curve_tangent';
+CURVE_PARAMETER: 'curve_parameter';
+CURVE_NORMAL: 'curve_normal';
+CURVE_LENGTH: 'curve_length';
 POLYGON_DISTANCE: 'polygon_distance';
 CURVE_NEAREST: 'curve_nearest';
 CATMULL_ROM: 'catmull_rom';

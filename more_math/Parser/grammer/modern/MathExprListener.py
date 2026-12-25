@@ -2888,6 +2888,24 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#CurveParameterFunc.
+    def enterCurveParameterFunc(self, ctx:MathExprParser.CurveParameterFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CurveParameterFunc.
+    def exitCurveParameterFunc(self, ctx:MathExprParser.CurveParameterFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#CurveNormalFunc.
+    def enterCurveNormalFunc(self, ctx:MathExprParser.CurveNormalFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CurveNormalFunc.
+    def exitCurveNormalFunc(self, ctx:MathExprParser.CurveNormalFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#PolygonDistanceFunc.
     def enterPolygonDistanceFunc(self, ctx:MathExprParser.PolygonDistanceFuncContext):
         pass
@@ -2903,6 +2921,15 @@ class MathExprListener(ParseTreeListener):
 
     # Exit a parse tree produced by MathExprParser#CurveNearestFunc.
     def exitCurveNearestFunc(self, ctx:MathExprParser.CurveNearestFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#CurveLengthFunc.
+    def enterCurveLengthFunc(self, ctx:MathExprParser.CurveLengthFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#CurveLengthFunc.
+    def exitCurveLengthFunc(self, ctx:MathExprParser.CurveLengthFuncContext):
         pass
 
 

@@ -1609,6 +1609,16 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#CurveParameterFunc.
+    def visitCurveParameterFunc(self, ctx:MathExprParser.CurveParameterFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#CurveNormalFunc.
+    def visitCurveNormalFunc(self, ctx:MathExprParser.CurveNormalFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#PolygonDistanceFunc.
     def visitPolygonDistanceFunc(self, ctx:MathExprParser.PolygonDistanceFuncContext):
         return self.visitChildren(ctx)
@@ -1616,6 +1626,11 @@ class MathExprVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by MathExprParser#CurveNearestFunc.
     def visitCurveNearestFunc(self, ctx:MathExprParser.CurveNearestFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#CurveLengthFunc.
+    def visitCurveLengthFunc(self, ctx:MathExprParser.CurveLengthFuncContext):
         return self.visitChildren(ctx)
 
 

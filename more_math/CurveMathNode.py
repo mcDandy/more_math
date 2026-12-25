@@ -13,11 +13,13 @@ from .Parser.UnifiedMathVisitor import UnifiedMathVisitor
 from .Stack import MrmthStack
 
 
-def _curve_function(curve):
+def _curve_function(name, curve):
     def sample(x):
         if isinstance(x, torch.Tensor):
             values = curve.interp_array(x.detach().cpu().numpy())
             return torch.as_tensor(values, dtype=torch.float64, device=x.device)
+        if isinstance(x, FunctionValue):
+            raise ValueError(f"{name} expects numeric sample positions, got {type(x).__name__}")
         xs = np.asarray(x, dtype=np.float64)
         if xs.ndim == 0:
             return curve.interp(float(xs))
@@ -35,7 +37,7 @@ def _zero_function(x):
 def _curve_function_variables(curves, F, x):
     variables = generate_dim_variables(x)
     variables.update({
-        key: _curve_function(curve)
+        key: _curve_function(key, curve)
         for key, curve in curves.items()
     })
 

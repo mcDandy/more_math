@@ -271,6 +271,15 @@ def test_curve_function_mode_reports_argument_count_errors():
         result.interp_array(np.array([0.5]))
 
 
+def test_curve_function_mode_reports_non_numeric_sample_positions():
+    curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 1.0)], "interpolation": "linear"})
+
+    result, _ = _curve_function_math({"V0": curve}, {}, "V0((t) -> t * 2)(X)")
+
+    with pytest.raises(ValueError, match="V0 expects numeric sample positions, got LambdaFunction"):
+        result.interp_array(np.array([0.5]))
+
+
 def test_curve_function_mode_uses_union_knots_without_control_point_mismatch():
     first = CurveInput.from_raw({"points": [(0.0, 0.0), (0.5, 1.0), (1.0, 0.0)], "interpolation": "linear"})
     second = CurveInput.from_raw({"points": [(0.0, 1.0), (1.0, 1.0)], "interpolation": "linear"})
@@ -768,6 +777,8 @@ def test_curve_field_smooth_needs_three_points_and_stays_in_range():
         _visit("curve_vector(points, [7, 2], t)", {"points": corner, "t": torch.tensor([0.5, 0.5])})
     with pytest.raises(ValueError, match="curve_distance smooth must be a number"):
         _visit('curve_distance(points, [7, 2], "x")', {"points": corner})
+    with pytest.raises(ValueError, match="curve_distance max_samples expects scalar dimensions"):
+        _visit("curve_distance(points, [7, 2], 1, [16, 8])", {"points": corner})
 
 
 def test_curve_tangent_follows_the_nearest_segment():
@@ -780,6 +791,107 @@ def test_curve_tangent_follows_the_nearest_segment():
     assert torch.equal(tangent[4, 3], torch.tensor([0.0, 1.0]))
     assert torch.equal(tangent[1, 2], torch.tensor([1.0, 0.0]))
     assert torch.equal(_visit("curve_tangent([[1, 1]], [2, 2])", {}), torch.zeros(2, 2, 2))
+
+
+def test_curve_field_smoothing_resolves_the_spline_at_grid_spacing():
+    # the smoothed polyline feeds the nearest-point search, so facets wider than a cell band the fields
+    points = "[[-60, 32], [120, -40], [40, 120], [-80, 32]]"
+    reference = _visit(f"curve_tangent(catmull_rom({points}, linspace(0, 1, 4001)), [64, 64], 0)", {})
+    smoothed = _visit(f"curve_tangent({points}, [64, 64], 1)", {})
+    coarse = _visit(f"curve_tangent(catmull_rom({points}, linspace(0, 1, 193)), [64, 64], 0)", {})
+
+    def max_angle_error(field):
+        return torch.acos((field * reference).sum(-1).clamp(-1, 1)).rad2deg().max().item()
+
+    assert max_angle_error(smoothed) < max_angle_error(coarse) / 2
+
+
+def test_curve_field_max_samples_caps_the_smoothing_density():
+    points = "[[-60, 32], [120, -40], [40, 120], [-80, 32]]"
+    reference = _visit(f"curve_tangent(catmull_rom({points}, linspace(0, 1, 4001)), [64, 64], 0)", {})
+
+    def max_angle_error(field):
+        return torch.acos((field * reference).sum(-1).clamp(-1, 1)).rad2deg().max().item()
+
+    capped = _visit(f"curve_tangent({points}, [64, 64], 1, 32)", {})
+    assert max_angle_error(capped) > max_angle_error(_visit(f"curve_tangent({points}, [64, 64], 1)", {}))
+    assert torch.equal(
+        _visit(f"curve_tangent({points}, [64, 64], 1, 0)", {}),
+        _visit(f"curve_tangent({points}, [64, 64], 1)", {}),
+    )
+
+
+def test_curve_parameter_measures_position_along_the_curve():
+    parameter = _visit("curve_parameter([[0, 0], [10, 0]], [3, 11])", {})
+    assert torch.equal(parameter[0], torch.zeros(11))
+    assert torch.allclose(parameter[1], torch.full((11,), 0.1), atol=1e-5)
+
+
+def test_curve_normal_is_the_tangent_turned_a_quarter_turn():
+    tangent = _visit("curve_tangent([[0, 0], [0, 10]], [7, 7])", {})
+    normal = _visit("curve_normal([[0, 0], [0, 10]], [7, 7])", {})
+    assert torch.equal(normal[..., 0], -tangent[..., 1])
+    assert torch.equal(normal[..., 1], tangent[..., 0])
+    with pytest.raises(ValueError, match="curve_normal needs a rank-2 shape"):
+        _visit("curve_normal([[0, 0, 0], [1, 0, 0]], [3, 3, 3])", {})
+
+
+def test_curve_length_measures_the_polyline_arc_length():
+    assert _visit("curve_length([[0, 0], [6, 0], [6, 6]])", {}).item() == 12.0
+    assert _visit("curve_length([[2, 3]])", {}).item() == 0.0
+    assert not torch.equal(
+        _visit("curve_length([[0, 0], [6, 0], [6, 6]], 1)", {}),
+        _visit("curve_length([[0, 0], [6, 0], [6, 6]])", {}),
+    )
+
+
+def test_catmull_rom_closed_wraps_through_the_closing_segment():
+    square = [[2, 2], [10, 2], [10, 10], [2, 10]]
+    corners = _visit("catmull_rom(square, [0, 0.25, 0.5, 0.75], 1)", {"square": square})
+    assert torch.allclose(corners, torch.tensor(square, dtype=torch.float32), atol=1e-4)
+
+    start = _visit("catmull_rom(square, 0, 1)", {"square": square})
+    assert torch.allclose(_visit("catmull_rom(square, 1, 1)", {"square": square}), start, atol=1e-4)
+    assert torch.allclose(_visit("catmull_rom(square, 2, 1)", {"square": square}), start, atol=1e-4)
+    assert not torch.allclose(_visit("catmull_rom(square, 1)", {"square": square}), start)
+
+
+def test_resample_curve_closed_closes_the_path():
+    square = [[2, 2], [10, 2], [10, 10], [2, 10]]
+    ring = _visit("resample_curve(square, 40, 1, 0, 1)", {"square": square})
+    assert torch.allclose(ring[0], ring[-1], atol=1e-4)
+    assert torch.linalg.vector_norm(ring - torch.tensor([10.0, 10.0]), dim=1).min() < 0.5
+
+    open_path = _visit("resample_curve(square, 40, 1)", {"square": square})
+    assert not torch.allclose(open_path[0], open_path[-1], atol=1e-4)
+
+
+def test_interp_extrapolation_extends_the_end_segments():
+    values = {"x": torch.tensor([-1.0, 3.0])}
+    assert torch.equal(_visit("interp(x, [0, 1], [0, 10])", values), torch.tensor([0.0, 10.0]))
+    assert torch.equal(_visit('interp(x, [0, 1], [0, 10], "linear", "linear")', values), torch.tensor([-10.0, 30.0]))
+    assert torch.equal(_visit('interp(x, [0, 1, 2], [0, 10, 15], "linear", "linear")', values), torch.tensor([-10.0, 20.0]))
+    with pytest.raises(ValueError, match="interp extrapolation must be clamp or linear"):
+        _visit('interp(0.5, [0, 1], [0, 10], "linear", "wrap")', {})
+
+
+def test_interp_closed_loops_by_the_key_period():
+    values = {"x": torch.tensor([-30.0, -6.0, 0.0, 24.0, 30.0])}
+    looped = _visit('interp(x, [0, 12, 24], [0.2, 1.0, 0.5], "linear", "clamp", 1)', values)
+    assert torch.allclose(looped, torch.tensor([0.75, 0.75, 0.2, 0.2, 0.6]), atol=1e-6)
+    assert _visit('interp(30, [0, 12, 24], [0.2, 1.0, 0.5], "step", "clamp", 1)', {}) == 0.2
+    assert _visit('interp(30, [5], [7.0], "linear", "clamp", 1)', {}) == 7.0
+
+
+def test_rasterize_points_mode_combines_duplicate_cells():
+    points = {"points": [[2, 3], [2, 3], [0, 0]], "values": [2.0, 5.0, -4.0]}
+    for mode, expected in (("sum", 7.0), ("max", 5.0), ("min", 2.0)):
+        field = _visit(f'rasterize_points(points, [5, 5], values, "{mode}")', points)
+        assert field[2, 3].item() == expected
+        assert field[0, 0].item() == -4.0
+        assert field[4, 4].item() == 0.0
+    with pytest.raises(ValueError, match="rasterize_points mode must be sum, max or min"):
+        _visit('rasterize_points(points, [5, 5], values, "average")', points)
 
 
 def test_polygon_distance_is_negative_inside_and_winding_independent():
@@ -800,7 +912,9 @@ def test_polygon_distance_smooth_rounds_the_polygon():
     straight = _visit("polygon_distance(square, [13, 13])", {"square": square})
     smoothed = _visit("polygon_distance(square, [13, 13], 1)", {"square": square})
     assert not torch.equal(smoothed, straight)
-    assert (smoothed < 0).sum() < (straight < 0).sum()
+    # the cyclic spline bulges past the edge midpoints, and the closing side stays in the path
+    assert smoothed.min() < straight.min()
+    assert torch.allclose(smoothed[1, 1], smoothed[11, 11], atol=1e-4)
 
 
 def test_polygon_distance_needs_a_plane():
@@ -860,6 +974,25 @@ def test_resample_curve_smooths_path_and_preserves_endpoints():
     assert torch.equal(smooth[0], torch.tensor([0.0, 0.0]))
     assert torch.equal(smooth[-1], torch.tensor([1.0, 1.0]))
     assert not torch.allclose(smooth, linear)
+
+
+def test_resample_curve_smoothing_honours_the_requested_point_count():
+    resampled = _visit("resample_curve([[0, 0], [64, 8], [128, 0]], 1200, 1)", {})
+    steps = resampled[1:] - resampled[:-1]
+    steps = steps / steps.norm(dim=-1, keepdim=True)
+    assert torch.unique(steps.round(decimals=3), dim=0).shape[0] > 250
+
+
+def test_resample_curve_max_samples_caps_the_smoothed_density():
+    def step_directions(expression):
+        points = _visit(expression, {})
+        steps = points[1:] - points[:-1]
+        steps = steps / steps.norm(dim=-1, keepdim=True)
+        return torch.unique(steps.round(decimals=3), dim=0).shape[0]
+
+    path = "[[0, 0], [64, 8], [128, 0]]"
+    assert step_directions(f"resample_curve({path}, 1200, 1, 64)") < 100
+    assert step_directions(f"resample_curve({path}, 1200, 1)") > 250
 
 
 def test_resample_curve_handles_duplicate_points():

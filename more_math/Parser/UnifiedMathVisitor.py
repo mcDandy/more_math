@@ -1842,6 +1842,10 @@ class UnifiedMathVisitor(MathExprVisitor):
         mode = str((yield ctx.expr(3))).lower() if len(ctx.expr()) > 3 else "linear"
         if mode not in ("linear", "smooth", "step"):
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: interp mode must be linear, smooth or step, got '{mode}'")
+        extrapolation = str((yield ctx.expr(4))).lower() if len(ctx.expr()) > 4 else "clamp"
+        if extrapolation not in ("clamp", "linear"):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: interp extrapolation must be clamp or linear, got '{extrapolation}'")
+        closed = self._to_bool((yield ctx.expr(5)), ctx, "interp closed") if len(ctx.expr()) > 5 else False
 
         xs = xs.flatten().tolist() if self._is_tensor(xs) else [float(v) for v in xs]
         ys = list(ys.unbind(0)) if self._is_tensor(ys) else list(ys)
@@ -1850,11 +1854,12 @@ class UnifiedMathVisitor(MathExprVisitor):
         keys = sorted(zip(xs, ys), key=lambda kv: kv[0])
         xs = [k for k, _ in keys]
         ys = [v for _, v in keys]
+        period = xs[-1] - xs[0] if closed and len(xs) > 1 else 0.0
 
         if self._is_list(x):
-            return [self._interp_at(float(v), xs, ys, mode) for v in x]
+            return [self._interp_at(float(v), xs, ys, mode, extrapolation, period) for v in x]
         if not self._is_tensor(x) or x.numel() == 1:
-            return self._interp_at(float(x), xs, ys, mode)
+            return self._interp_at(float(x), xs, ys, mode, extrapolation, period)
 
         if any(self._is_tensor(v) and v.numel() != 1 for v in ys):
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: interp values must be numbers when x is a tensor")
@@ -1864,28 +1869,42 @@ class UnifiedMathVisitor(MathExprVisitor):
             return torch.full_like(x, float(ys[0]), dtype=torch.float32)
 
         xf = x.float().contiguous()
+        if period > 0:
+            xf = xs[0] + torch.remainder(xf - xs[0], period)
         i = torch.searchsorted(xs_t, xf, right=True).clamp(1, len(xs) - 1)
         x0, x1 = xs_t[i - 1], xs_t[i]
-        t = ((xf - x0) / (x1 - x0)).nan_to_num(1.0).clamp(0, 1)
+        t = ((xf - x0) / (x1 - x0)).nan_to_num(1.0)
         if mode == "step":
             t = (t >= 1).float()
-        elif mode == "smooth":
-            t = t * t * (3 - 2 * t)
+        else:
+            # easing stays inside the keys; only the excess beyond them extends linearly
+            excess = (t - t.clamp(0, 1)) if extrapolation == "linear" else torch.zeros_like(t)
+            t = t.clamp(0, 1)
+            if mode == "smooth":
+                t = t * t * (3 - 2 * t)
+            t = t + excess
         return torch.lerp(ys_t[i - 1], ys_t[i], t)
 
-    def _interp_at(self, x, xs, ys, mode):
-        i = bisect.bisect_right(xs, x)
-        if i == 0:
-            return ys[0]
-        if i == len(xs) or mode == "step":
-            return ys[i - 1]
-        t = (x - xs[i - 1]) / (xs[i] - xs[i - 1])
-        if mode == "smooth":
-            t = t * t * (3 - 2 * t)
-        a, b = ys[i - 1], ys[i]
+    def _blend(self, a, b, t):
         if self._is_tensor(a) or self._is_tensor(b):
             return torch.lerp(self._promote_to_tensor(a), self._promote_to_tensor(b), t)
         return a + (b - a) * t
+
+    def _interp_at(self, x, xs, ys, mode, extrapolation="clamp", period=0.0):
+        linear = extrapolation == "linear" and mode != "step"
+        if period > 0:
+            x = xs[0] + (x - xs[0]) % period
+        i = bisect.bisect_right(xs, x)
+        if i == 0:
+            return self._blend(ys[0], ys[1], (x - xs[0]) / (xs[1] - xs[0])) if linear and len(xs) > 1 else ys[0]
+        if i == len(xs):
+            return self._blend(ys[-2], ys[-1], 1 + (x - xs[-1]) / (xs[-1] - xs[-2])) if linear and len(xs) > 1 else ys[-1]
+        t = (x - xs[i - 1]) / (xs[i] - xs[i - 1])
+        if mode == "step":
+            return ys[i - 1]
+        if mode == "smooth":
+            t = t * t * (3 - 2 * t)
+        return self._blend(ys[i - 1], ys[i], t)
 
     def _schedule_args(self, ctx):
         steps = self._to_int((yield ctx.expr(0)), ctx, "schedule steps", strict=True)
@@ -6820,13 +6839,27 @@ class UnifiedMathVisitor(MathExprVisitor):
         else:
             values = torch.ones(point_count, dtype=torch.float32, device=self.device)
 
+        mode = str((yield ctx.expr(3))).lower() if len(ctx.expr()) > 3 else "sum"
+        if mode not in ("sum", "max", "min"):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: rasterize_points mode must be sum, max or min, got '{mode}'")
+
         result = torch.zeros(shape, dtype=torch.float32, device=self.device)
         in_bounds = torch.ones(point_count, dtype=torch.bool, device=self.device)
         for axis, size in enumerate(shape):
             in_bounds &= (points[:, axis] >= 0) & (points[:, axis] <= size - 1)
 
         indices = torch.floor(points[in_bounds] + 0.5).to(torch.int64)
-        result.index_put_(tuple(indices.unbind(dim=1)), values[in_bounds], accumulate=True)
+        values = values[in_bounds]
+        if mode == "sum":
+            result.index_put_(tuple(indices.unbind(dim=1)), values, accumulate=True)
+            return result
+
+        flat_index = torch.zeros(indices.shape[0], dtype=torch.int64, device=self.device)
+        stride = 1
+        for axis in reversed(range(len(shape))):
+            flat_index += indices[:, axis] * stride
+            stride *= shape[axis]
+        result.reshape(-1).scatter_reduce_(0, flat_index, values, reduce="amax" if mode == "max" else "amin", include_self=False)
         return result
 
     def _smooth_amount(self, ctx, index, name):
@@ -6845,6 +6878,14 @@ class UnifiedMathVisitor(MathExprVisitor):
         if value < 0.0 or value > 1.0:
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} smooth must be between 0 and 1")
         return value
+
+    def _sample_limit(self, ctx, index, name):
+        if len(ctx.expr()) <= index:
+            return 0
+        value = yield ctx.expr(index)
+        if value is None:
+            return 0
+        return max(0, self._to_int(value, ctx, f"{name} max_samples", strict=True))
 
     def _nearest_polyline(self, query_points, starts, deltas, lengths_squared):
         query_start_dot = torch.matmul(query_points, starts.transpose(0, 1))
@@ -6865,7 +6906,7 @@ class UnifiedMathVisitor(MathExprVisitor):
         nearest_starts = starts[nearest_segment]
         nearest_deltas = deltas[nearest_segment]
         offset = nearest_starts + nearest_fraction.unsqueeze(1) * nearest_deltas - query_points
-        return offset, torch.linalg.vector_norm(offset, dim=1), nearest_segment
+        return offset, torch.linalg.vector_norm(offset, dim=1), nearest_segment, nearest_fraction
 
     def _polyline_segments(self, points, closed):
         next_points = torch.roll(points, -1, 0)
@@ -6906,12 +6947,15 @@ class UnifiedMathVisitor(MathExprVisitor):
         points = self._promote_to_tensor((yield ctx.expr(0)))
         shape = self._normalize_shape_arg((yield ctx.expr(1)), ctx, f"{name} shape")
         smooth = yield from self._smooth_amount(ctx, 2, name)
+        max_samples = yield from self._sample_limit(ctx, 3, name)
         dimensions = len(shape)
         signed = field == "signed_distance"
         if dimensions == 0:
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} shape must have at least one dimension")
         if signed and dimensions != 2:
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} needs a rank-2 shape to measure inside and outside")
+        if field == "normal" and dimensions != 2:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} needs a rank-2 shape to turn the tangent")
         if any(size < 0 for size in shape):
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} dimensions must be nonnegative")
         if points.ndim != 2 or points.shape[0] == 0 or points.shape[1] != dimensions:
@@ -6922,12 +6966,15 @@ class UnifiedMathVisitor(MathExprVisitor):
         compute_dtype = torch.float64 if points.dtype == torch.float64 else torch.float32
         points = points.to(device=self.device, dtype=compute_dtype)
         if smooth > 0.0 and points.shape[0] > 2:
-            points = self._smooth_polyline(points, smooth, signed)
+            points = self._smooth_polyline(points, smooth, signed, max_samples)
         starts, deltas, lengths_squared, single_point = self._polyline_segments(points, signed)
-        unit_deltas = deltas / lengths_squared.sqrt().unsqueeze(1)
+        segment_lengths = lengths_squared.sqrt()
+        unit_deltas = deltas / segment_lengths.unsqueeze(1)
+        normals = torch.stack((-unit_deltas[:, 1], unit_deltas[:, 0]), dim=1) if field == "normal" else None
+        cumulative_lengths = torch.cat((segment_lengths.new_zeros(1), segment_lengths.cumsum(0)))
 
         point_count = math.prod(shape)
-        scalar_field = field == "distance" or signed
+        scalar_field = signed or field in ("distance", "parameter")
         values = torch.empty(point_count if scalar_field else (point_count, dimensions), dtype=compute_dtype, device=self.device)
         query_chunk_size = self._query_chunk_size(point_count, starts.shape[0], compute_dtype)
 
@@ -6944,12 +6991,18 @@ class UnifiedMathVisitor(MathExprVisitor):
                 distance = torch.linalg.vector_norm(offset, dim=1)
                 nearest_segment = None
             else:
-                offset, distance, nearest_segment = self._nearest_polyline(query_points, starts, deltas, lengths_squared)
+                offset, distance, nearest_segment, nearest_fraction = self._nearest_polyline(query_points, starts, deltas, lengths_squared)
 
             if field == "vector":
                 values[chunk_start:chunk_end] = offset
             elif field == "tangent":
                 values[chunk_start:chunk_end] = 0.0 if nearest_segment is None else unit_deltas[nearest_segment]
+            elif field == "normal":
+                values[chunk_start:chunk_end] = 0.0 if nearest_segment is None else normals[nearest_segment]
+            elif field == "parameter":
+                values[chunk_start:chunk_end] = 0.0 if nearest_segment is None else (
+                    cumulative_lengths[nearest_segment] + nearest_fraction * segment_lengths[nearest_segment]
+                ) / cumulative_lengths[-1]
             elif signed:
                 values[chunk_start:chunk_end] = distance * torch.where(self._polygon_inside(query_points, starts, deltas), -1.0, 1.0)
             else:
@@ -6968,6 +7021,12 @@ class UnifiedMathVisitor(MathExprVisitor):
 
     def visitPolygonDistanceFunc(self, ctx):
         return (yield from self._curve_field(ctx, "signed_distance", "polygon_distance"))
+
+    def visitCurveParameterFunc(self, ctx):
+        return (yield from self._curve_field(ctx, "parameter", "curve_parameter"))
+
+    def visitCurveNormalFunc(self, ctx):
+        return (yield from self._curve_field(ctx, "normal", "curve_normal"))
 
     def _resample_by_length(self, points, count):
         if count == 0:
@@ -7001,19 +7060,27 @@ class UnifiedMathVisitor(MathExprVisitor):
         b2 = ((t3 - u) / (t3 - t1)).unsqueeze(-1) * a2 + ((u - t1) / (t3 - t1)).unsqueeze(-1) * a3
         return ((t2 - u) / (t2 - t1)).unsqueeze(-1) * b1 + ((u - t1) / (t2 - t1)).unsqueeze(-1) * b2
 
-    def _sample_centripetal_catmull_rom(self, points, samples_per_segment):
+    def _sample_centripetal_catmull_rom(self, points, samples_per_segment, closed=False):
         if points.shape[0] < 3:
             return points
 
-        p0 = torch.cat((2 * points[:1] - points[1:2], points[:-2]), dim=0)
-        p1 = points[:-1]
-        p2 = points[1:]
-        p3 = torch.cat((points[2:], 2 * points[-1:] - points[-2:-1]), dim=0)
+        if closed:
+            # cyclic neighbors keep the spline going through the closing vertex instead of reflecting
+            p0 = torch.roll(points, 1, dims=0)
+            p1 = points
+            p2 = torch.roll(points, -1, dims=0)
+            p3 = torch.roll(points, -2, dims=0)
+        else:
+            p0 = torch.cat((2 * points[:1] - points[1:2], points[:-2]), dim=0)
+            p1 = points[:-1]
+            p2 = points[1:]
+            p3 = torch.cat((points[2:], 2 * points[-1:] - points[-2:-1]), dim=0)
         fractions = torch.arange(samples_per_segment, dtype=points.dtype, device=points.device) / samples_per_segment
         samples = self._catmull_rom_eval(p0, p1, p2, p3, fractions.unsqueeze(0))
-        return torch.cat((samples.reshape(-1, points.shape[1]), points[-1:]), dim=0)
+        closing = points[:1] if closed else points[-1:]
+        return torch.cat((samples.reshape(-1, points.shape[1]), closing), dim=0)
 
-    def _smooth_polyline(self, points, smooth, closed=False):
+    def _smooth_polyline(self, points, smooth, closed=False, max_samples=0):
         segments = torch.roll(points, -1, 0) - points if closed else points[1:] - points[:-1]
         lengths = torch.linalg.vector_norm(segments, dim=1)
         keep = lengths > 0 if closed else torch.cat((torch.ones(1, dtype=torch.bool, device=points.device), lengths > 0))
@@ -7022,18 +7089,13 @@ class UnifiedMathVisitor(MathExprVisitor):
             return points
         lengths = lengths[lengths > 0]
         # sample the spline about once per grid cell of the longest segment, which keeps the
-        # smoothed polyline resolved at the field's own spacing without exploding the cost
-        samples_per_segment = max(2, min(64, int(math.ceil(float(lengths.max())))))
-        if closed:
-            # wrap the ends so the spline keeps going through the closing vertex instead of reflecting
-            extended = torch.cat((points[-2:], points, points[:2]), dim=0)
-            spline = self._sample_centripetal_catmull_rom(extended, samples_per_segment)
-            spline = spline[samples_per_segment : samples_per_segment * points.shape[0] + 1]
-            spline = torch.cat((spline, points[:1]), dim=0)
-            linear_source = torch.cat((points, points[:1]), dim=0)
-        else:
-            spline = self._sample_centripetal_catmull_rom(points, samples_per_segment)
-            linear_source = points
+        # smoothed polyline resolved at the field's own spacing; max_samples caps the cost
+        samples = int(math.ceil(float(lengths.max())))
+        if max_samples > 0:
+            samples = min(samples, max_samples // points.shape[0])
+        samples_per_segment = max(2, samples)
+        spline = self._sample_centripetal_catmull_rom(points, samples_per_segment, closed)
+        linear_source = torch.cat((points, points[:1]), dim=0) if closed else points
         dense_count = spline.shape[0]
         linear = self._resample_by_length(linear_source, dense_count)
         smooth_points = self._resample_by_length(spline, dense_count)
@@ -7049,6 +7111,8 @@ class UnifiedMathVisitor(MathExprVisitor):
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resample_curve count must be nonnegative")
 
         smooth = yield from self._smooth_amount(ctx, 2, "resample_curve")
+        max_samples = yield from self._sample_limit(ctx, 3, "resample_curve")
+        closed = self._to_bool((yield ctx.expr(4)), ctx, "resample_curve closed") if len(ctx.expr()) > 4 else False
 
         output_dtype = points.dtype
         if points.dtype in _FLOAT8_DTYPES:
@@ -7070,10 +7134,17 @@ class UnifiedMathVisitor(MathExprVisitor):
             keep = torch.cat((torch.ones(1, dtype=torch.bool, device=self.device), lengths > 0))
             points = points[keep]
 
-        linear = self._resample_by_length(points, count)
+        if closed and points.shape[0] > 2 and torch.equal(points[0], points[-1]):
+            points = points[:-1]
+
+        linear_source = torch.cat((points, points[:1]), dim=0) if closed else points
+        linear = self._resample_by_length(linear_source, count)
         if smooth > 0.0 and points.shape[0] > 2 and count > 0:
-            samples_per_segment = min(64, max(8, math.ceil(count / (points.shape[0] - 1))))
-            smooth_curve = self._sample_centripetal_catmull_rom(points, samples_per_segment)
+            segments = points.shape[0] if closed else points.shape[0] - 1
+            samples_per_segment = max(8, math.ceil(count / segments))
+            if max_samples > 0:
+                samples_per_segment = max(2, min(samples_per_segment, max_samples // points.shape[0]))
+            smooth_curve = self._sample_centripetal_catmull_rom(points, samples_per_segment, closed)
             smooth_points = self._resample_by_length(smooth_curve, count)
             result = torch.lerp(linear, smooth_points, smooth)
         else:
@@ -7106,6 +7177,7 @@ class UnifiedMathVisitor(MathExprVisitor):
         points = self._promote_to_tensor((yield ctx.expr(0)))
         query = self._promote_to_tensor((yield ctx.expr(1)))
         smooth = yield from self._smooth_amount(ctx, 2, "curve_nearest")
+        max_samples = yield from self._sample_limit(ctx, 3, "curve_nearest")
         if query.ndim != 2 or query.is_complex():
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve_nearest query must be a real [query_count, point_dimension] tensor")
         if points.ndim != 2 or points.shape[0] == 0 or points.shape[1] != query.shape[1]:
@@ -7117,7 +7189,7 @@ class UnifiedMathVisitor(MathExprVisitor):
         points = points.to(device=self.device, dtype=compute_dtype)
         query = query.to(device=self.device, dtype=compute_dtype)
         if smooth > 0.0 and points.shape[0] > 2:
-            points = self._smooth_polyline(points, smooth)
+            points = self._smooth_polyline(points, smooth, False, max_samples)
 
         starts, deltas, lengths_squared, single_point = self._polyline_segments(points, False)
         nearest = torch.empty_like(query)
@@ -7128,13 +7200,29 @@ class UnifiedMathVisitor(MathExprVisitor):
             if single_point:
                 nearest[chunk_start:chunk_end] = starts
             else:
-                offset, _, _ = self._nearest_polyline(chunk, starts, deltas, lengths_squared)
+                offset, _, _, _ = self._nearest_polyline(chunk, starts, deltas, lengths_squared)
                 nearest[chunk_start:chunk_end] = chunk + offset
         return nearest
+
+    def visitCurveLengthFunc(self, ctx):
+        points = self._promote_to_tensor((yield ctx.expr(0)))
+        smooth = yield from self._smooth_amount(ctx, 1, "curve_length")
+        max_samples = yield from self._sample_limit(ctx, 2, "curve_length")
+        if points.ndim != 2 or points.shape[0] == 0 or points.shape[1] == 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve_length points must have shape [point_count, point_dimension] with at least one point")
+        if points.is_complex():
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: curve_length points must be real-valued")
+
+        compute_dtype = torch.float64 if points.dtype == torch.float64 else torch.float32
+        points = points.to(device=self.device, dtype=compute_dtype)
+        if smooth > 0.0 and points.shape[0] > 2:
+            points = self._smooth_polyline(points, smooth, False, max_samples)
+        return torch.linalg.vector_norm(points[1:] - points[:-1], dim=1).sum()
 
     def visitCatmullRomFunc(self, ctx):
         points = self._promote_to_tensor((yield ctx.expr(0)))
         t = self._promote_to_tensor((yield ctx.expr(1)))
+        closed = self._to_bool((yield ctx.expr(2)), ctx, "catmull_rom closed") if len(ctx.expr()) > 2 else False
         if points.ndim != 2 or points.shape[0] < 2 or points.shape[1] == 0:
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: catmull_rom points must have shape [point_count, point_dimension] with at least two points")
 
@@ -7149,15 +7237,27 @@ class UnifiedMathVisitor(MathExprVisitor):
         points = points.to(device=self.device, dtype=compute_dtype)
         t = t.to(device=self.device, dtype=compute_dtype)
         last = points.shape[0] - 1
-        position = t.reshape(-1) * last
-        index = position.floor().clamp(0, last - 1).long()
-        # reflected end points keep the first and last segments in step with _sample_centripetal_catmull_rom
-        extended = torch.cat((2 * points[:1] - points[1:2], points, 2 * points[-1:] - points[-2:-1]), dim=0)
+        if closed:
+            # cyclic neighbors let t wrap through the closing segment instead of extrapolating
+            segments = points.shape[0]
+            position = (t.reshape(-1) % 1.0) * segments
+            index = position.floor().long()
+            p0 = points.roll(1, 0)[index]
+            p1 = points[index]
+            p2 = points.roll(-1, 0)[index]
+            p3 = points.roll(-2, 0)[index]
+        else:
+            segments = last
+            position = t.reshape(-1) * segments
+            index = position.floor().clamp(0, last - 1).long()
+            # reflected end points keep the first and last segments in step with _sample_centripetal_catmull_rom
+            extended = torch.cat((2 * points[:1] - points[1:2], points, 2 * points[-1:] - points[-2:-1]), dim=0)
+            p0, p1, p2, p3 = extended[index], extended[index + 1], extended[index + 2], extended[index + 3]
         samples = self._catmull_rom_eval(
-            extended[index],
-            extended[index + 1],
-            extended[index + 2],
-            extended[index + 3],
+            p0,
+            p1,
+            p2,
+            p3,
             (position - index.to(compute_dtype)).unsqueeze(-1),
         )
         return samples.squeeze(1).reshape(*t.shape, points.shape[1]).to(dtype=output_dtype)

@@ -4323,11 +4323,19 @@ class UnifiedMathVisitor(MathExprVisitor):
     def visitDistanceTransformFunc(self, ctx):
         tsr = self._promote_to_tensor((yield ctx.expr(0)))
         threshold = float((yield ctx.expr(1))) if len(ctx.expr()) > 1 else 0.5
-
+        sampling = None
+        if len(ctx.expr()) > 2:
+            sampling_raw = (yield ctx.expr(2))
+            if self._is_tensor(sampling_raw):
+                sampling = [float(value) for value in sampling_raw.flatten().tolist()]
+            elif self._is_list(sampling_raw):
+                sampling = [float(value) for value in sampling_raw]
+            else:
+                sampling = float(sampling_raw)
         def edt_op(x):
             # scipy's exact EDT runs on CPU; [B, C, H, W] -> one 2D transform per image channel
             inside = (x > threshold).cpu().numpy()
-            dist = np.stack([[scipy.ndimage.distance_transform_edt(channel) for channel in image] for image in inside])
+            dist = np.stack([[scipy.ndimage.distance_transform_edt(channel, sampling=sampling) for channel in image] for image in inside])
             return torch.from_numpy(dist).to(device=x.device, dtype=torch.float32)
 
         return self._apply_spatial_op(tsr, edt_op, tsr.shape)
@@ -4722,19 +4730,23 @@ class UnifiedMathVisitor(MathExprVisitor):
         return 0.0
 
     def visitUniqueFunc(self, ctx):
-        val = (yield ctx.expr())
+        val = (yield ctx.expr(0))
+        if len(ctx.expr()) > 1:
+            dim = self._to_int((yield ctx.expr(1)), ctx, "unique dimension", strict=True)
+            return torch.unique(self._promote_to_tensor(val), dim=dim, sorted=True)
         if self._is_list(val):
             return sorted(set(val))
         return torch.unique(self._promote_to_tensor(val).flatten(), sorted=True)
 
     def visitFlattenFunc(self, ctx):
-        val = (yield ctx.expr())
+        val = (yield ctx.expr(0))
+        if len(ctx.expr()) > 1:
+            dim = self._to_int((yield ctx.expr(1)), ctx, "flatten dimension", strict=True)
+            return self._promote_to_tensor(val).flatten(dim)
         if self._is_tensor(val):
             return val.flatten()
-
         if self._is_list(val):
             return self._flatten_list(val)
-
         return val
 
     def _flatten_list(self, lst):
@@ -5243,7 +5255,11 @@ class UnifiedMathVisitor(MathExprVisitor):
         reversed_pad = []
         for i in range(len(pad) - 1, 0, -2):
             reversed_pad.extend([pad[i-1], pad[i]])
-        return F.pad(val, reversed_pad)
+        mode = str((yield ctx.expr(2))).lower() if len(ctx.expr()) > 2 else "constant"
+        if mode not in ("constant", "replicate", "reflect", "circular"):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: pad mode must be constant, replicate, reflect or circular, got '{mode}'")
+        value = float((yield ctx.expr(3))) if len(ctx.expr()) > 3 else 0.0
+        return F.pad(val, reversed_pad, mode=mode, value=value)
 
     def _align_mask_to_overlay(self, mask, overlay_shape):
         if mask.shape == overlay_shape:
@@ -5593,6 +5609,9 @@ class UnifiedMathVisitor(MathExprVisitor):
         tsr = tsr.float()
 
         kernel_size = int(kernel_size.item()) if self._is_tensor(kernel_size) else int(kernel_size)
+        iterations = self._to_int((yield ctx.expr(2)), ctx, "dilate iterations", strict=True) if len(ctx.expr()) > 2 else 1
+        if iterations < 1:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: dilate iterations must be >= 1")
 
         def dilate_op(x):
             kernel = torch.ones((kernel_size, kernel_size), device=x.device, dtype=x.dtype)
@@ -5600,10 +5619,11 @@ class UnifiedMathVisitor(MathExprVisitor):
             kernel = kernel.repeat(x.size(1), 1, 1, 1)
 
             pad = kernel_size // 2
-            x_padded = F.pad(x, (pad, pad, pad, pad), mode='replicate')
-
-            result = F.conv2d(x_padded, kernel, padding=0, groups=x.size(1))
-            return torch.clamp(result, 0, 1)
+            for _ in range(iterations):
+                x_padded = F.pad(x, (pad, pad, pad, pad), mode='replicate')
+                result = F.conv2d(x_padded, kernel, padding=0, groups=x.size(1))
+                x = torch.clamp(result, 0, 1)
+            return x
 
         return self._apply_spatial_op(tsr, dilate_op, original_shape)
 
@@ -5616,25 +5636,29 @@ class UnifiedMathVisitor(MathExprVisitor):
         tsr = tsr.float()
 
         kernel_size = int(kernel_size.item()) if self._is_tensor(kernel_size) else int(kernel_size)
+        iterations = self._to_int((yield ctx.expr(2)), ctx, "erode iterations", strict=True) if len(ctx.expr()) > 2 else 1
+        if iterations < 1:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: erode iterations must be >= 1")
 
         def erode_op(x):
-            x_inv = 1.0 - x
-
             kernel = torch.ones((kernel_size, kernel_size), device=x.device, dtype=x.dtype)
             kernel = kernel.unsqueeze(0).unsqueeze(0)
             kernel = kernel.repeat(x.size(1), 1, 1, 1)
 
             pad = kernel_size // 2
-            x_padded = F.pad(x_inv, (pad, pad, pad, pad), mode='replicate')
-
-            result = F.conv2d(x_padded, kernel, padding=0, groups=x.size(1))
-
-            return torch.clamp(1.0 - result, 0, 1)
+            for _ in range(iterations):
+                x_padded = F.pad(1.0 - x, (pad, pad, pad, pad), mode='replicate')
+                result = F.conv2d(x_padded, kernel, padding=0, groups=x.size(1))
+                x = torch.clamp(1.0 - result, 0, 1)
+            return x
 
         return self._apply_spatial_op(tsr, erode_op, original_shape)
 
     def visitMorphOpenFunc(self, ctx):
         kernel_size = yield ctx.expr(1) if len(ctx.expr()) > 1 else 3
+        iterations = self._to_int((yield ctx.expr(2)), ctx, "morph_open iterations", strict=True) if len(ctx.expr()) > 2 else 1
+        if iterations < 1:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: morph_open iterations must be >= 1")
 
         eroded = yield from self.visitErodeFunc(ctx)
 
@@ -5649,14 +5673,19 @@ class UnifiedMathVisitor(MathExprVisitor):
             kernel = kernel.repeat(x.size(1), 1, 1, 1)
 
             pad = k_size // 2
-            x_padded = F.pad(x, (pad, pad, pad, pad), mode='replicate')
-            result = F.conv2d(x_padded, kernel, padding=0, groups=x.size(1))
-            return torch.clamp(result, 0, 1)
+            for _ in range(iterations):
+                x_padded = F.pad(x, (pad, pad, pad, pad), mode='replicate')
+                result = F.conv2d(x_padded, kernel, padding=0, groups=x.size(1))
+                x = torch.clamp(result, 0, 1)
+            return x
 
         return self._apply_spatial_op(tsr, dilate_op, original_shape)
 
     def visitMorphCloseFunc(self, ctx):
         kernel_size = yield ctx.expr(1) if len(ctx.expr()) > 1 else 3
+        iterations = self._to_int((yield ctx.expr(2)), ctx, "morph_close iterations", strict=True) if len(ctx.expr()) > 2 else 1
+        if iterations < 1:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: morph_close iterations must be >= 1")
 
         dilated = yield from self.visitDilateFunc(ctx)
 
@@ -5666,15 +5695,16 @@ class UnifiedMathVisitor(MathExprVisitor):
         tsr = tsr.float()
 
         def erode_op(x):
-            x_inv = 1.0 - x
             kernel = torch.ones((k_size, k_size), device=x.device, dtype=x.dtype)
             kernel = kernel.unsqueeze(0).unsqueeze(0)
             kernel = kernel.repeat(x.size(1), 1, 1, 1)
 
             pad = k_size // 2
-            x_padded = F.pad(x_inv, (pad, pad, pad, pad), mode='replicate')
-            result = F.conv2d(x_padded, kernel, padding=0, groups=x.size(1))
-            return torch.clamp(1.0 - result, 0, 1)
+            for _ in range(iterations):
+                x_padded = F.pad(1.0 - x, (pad, pad, pad, pad), mode='replicate')
+                result = F.conv2d(x_padded, kernel, padding=0, groups=x.size(1))
+                x = torch.clamp(1.0 - result, 0, 1)
+            return x
 
         return self._apply_spatial_op(tsr, erode_op, original_shape)
 
@@ -5825,8 +5855,13 @@ class UnifiedMathVisitor(MathExprVisitor):
         return torch.stack([r, g, b], dim=-1)
 
     def visitEntropyFunc(self, ctx):
-        val = self._promote_to_tensor((yield ctx.expr()))
+        val = self._promote_to_tensor((yield ctx.expr(0)))
         # Shannon entropy: -sum(p * log(p))
+        if len(ctx.expr()) > 1:
+            dim = self._to_int((yield ctx.expr(1)), ctx, "entropy dimension", strict=True)
+            p = F.softmax(val.float(), dim=dim)
+            entropy = -torch.sum(p * torch.log(p + 1e-10), dim=dim)
+            return float(entropy.item()) if entropy.numel() == 1 else entropy
         p = F.softmax(val.flatten().float(), dim=0)
         entropy = -torch.sum(p * torch.log(p + 1e-10))
         return entropy.item()
@@ -5998,15 +6033,17 @@ class UnifiedMathVisitor(MathExprVisitor):
         start = float(start_val.item()) if self._is_tensor(start_val) else float(start_val)
         end = float(end_val.item()) if self._is_tensor(end_val) else float(end_val)
         steps = int(steps_val.item()) if self._is_tensor(steps_val) else int(steps_val)
-
-        return torch.linspace(start, end, steps, device=self.device)
+        endpoint = self._to_bool((yield ctx.expr(3)), ctx, "linspace endpoint") if len(ctx.expr()) > 3 else True
+        if endpoint or steps < 2:
+            return torch.linspace(start, end, steps, device=self.device)
+        return torch.linspace(start, end, steps + 1, device=self.device)[:-1]
 
     def visitLogspaceFunc(self, ctx):
         """logspace(start, end, steps, base) - logarithmically spaced values"""
         start_val = yield ctx.expr(0)
         end_val = yield ctx.expr(1)
         steps_val = yield ctx.expr(2)
-        base_val = yield ctx.expr(3)
+        base_val = (yield ctx.expr(3)) if len(ctx.expr()) > 3 else 10.0
 
         start = float(start_val.item()) if self._is_tensor(start_val) else float(start_val)
         end = float(end_val.item()) if self._is_tensor(end_val) else float(end_val)
@@ -6072,12 +6109,21 @@ class UnifiedMathVisitor(MathExprVisitor):
     def visitHistogramFunc(self, ctx):
         x = self._promote_to_tensor((yield ctx.expr(0))).float().flatten()
         bins_raw = (yield ctx.expr(1))
-        min_raw = (yield ctx.expr(2))
-        max_raw = (yield ctx.expr(3))
-
+        min_raw = (yield ctx.expr(2)) if len(ctx.expr()) > 2 else None
+        max_raw = (yield ctx.expr(3)) if len(ctx.expr()) > 3 else None
         bins = int(bins_raw.item()) if self._is_tensor(bins_raw) else int(bins_raw)
-        min_v = float(min_raw.item()) if self._is_tensor(min_raw) else float(min_raw)
-        max_v = float(max_raw.item()) if self._is_tensor(max_raw) else float(max_raw)
+        if min_raw is None:
+            min_v = float(x.min())
+        elif self._is_tensor(min_raw):
+            min_v = float(min_raw.item())
+        else:
+            min_v = float(min_raw)
+        if max_raw is None:
+            max_v = float(x.max())
+        elif self._is_tensor(max_raw):
+            max_v = float(max_raw.item())
+        else:
+            max_v = float(max_raw)
 
         if bins <= 0:
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: histogram bins must be > 0")
@@ -6693,6 +6739,7 @@ class UnifiedMathVisitor(MathExprVisitor):
         end = yield ctx.expr(2)
         curve = (yield ctx.expr(3)) if len(ctx.expr()) > 3 else None
         rotation = (yield ctx.expr(4)) if len(ctx.expr()) > 4 else None
+        closed = self._to_bool((yield ctx.expr(5)), ctx, "curve closed") if len(ctx.expr()) > 5 else False
 
         if self._is_tensor(start):
             if start.ndim != 1:
@@ -6732,6 +6779,8 @@ class UnifiedMathVisitor(MathExprVisitor):
 
         if not points:
             return torch.empty((0, 0), dtype=torch.float32, device=self.device)
+        if closed:
+            points.append(points[0])
         return torch.stack(points)
 
     def visitHaltonFunc(self, ctx):

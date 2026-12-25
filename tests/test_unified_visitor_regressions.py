@@ -1143,3 +1143,71 @@ def test_bold_request_prefers_bold_over_semibold(monkeypatch):
     ])
 
     assert visitor_module._find_font("Arial", "bold", 700, False) == "bold.ttf"
+
+
+def test_pad_mode_and_value_choose_the_border():
+    assert _visit('pad([[1, 2, 3]], [1, 1], "circular")', {})[0].tolist() == [3, 1, 2, 3, 1]
+    assert _visit('pad([[1, 2, 3]], [1, 1], "replicate")', {})[0].tolist() == [1, 1, 2, 3, 3]
+    assert _visit('pad([[1, 2, 3]], [1, 1], "constant", 7)', {})[0].tolist() == [7, 1, 2, 3, 7]
+    assert _visit("pad([[1, 2, 3]], [1, 1])", {})[0].tolist() == [0, 1, 2, 3, 0]
+    with pytest.raises(ValueError):
+        _visit('pad([[1, 2, 3]], [1, 1], "diagonal")', {})
+
+
+def test_histogram_range_defaults_to_the_data():
+    assert _visit("histogram([1, 2, 3, 4], 4)", {}).tolist() == [1, 1, 1, 1]
+    assert _visit("histogram([1, 2, 3, 4], 2, 0)", {}).tolist() == [1, 3]
+    assert _visit("histogram([1, 2, 3, 4], 2, 0, 4)", {}).tolist() == [1, 3]
+
+
+def test_linspace_endpoint_stops_before_the_last_value():
+    assert _visit("linspace(0, 1, 4, false)", {}).tolist() == [0, 0.25, 0.5, 0.75]
+    assert _visit("linspace(0, 1, 4)", {}).tolist()[-1] == 1.0
+    assert _visit("linspace(0, 1, 1, false)", {}).tolist() == [0]
+
+
+def test_logspace_base_defaults_to_ten():
+    assert _visit("logspace(1, 3, 3)", {}).tolist() == [10, 100, 1000]
+    assert _visit("logspace(1, 3, 3, 2)", {}).tolist() == [2, 4, 8]
+
+
+def test_entropy_dim_returns_one_value_per_slice():
+    logits = torch.tensor([[1.0, 2.0, 3.0], [1.0, 1.0, 1.0]])
+    per_row = _visit("entropy(logits, 1)", {"logits": logits})
+    assert per_row.shape == (2,)
+    assert torch.allclose(per_row, torch.tensor([0.8323956, 1.0986123]), atol=1e-4)
+    assert isinstance(_visit("entropy(logits)", {"logits": logits}), float)
+
+
+def test_distance_transform_sampling_sets_the_pixel_spacing():
+    mask = "[[[[0, 0, 0], [0, 1, 0], [0, 0, 0]]]]"
+    assert _visit(f"distance_transform({mask})", {}).max().item() == 1.0
+    assert _visit(f"distance_transform({mask}, 0.5, 3)", {}).max().item() == 3.0
+    assert _visit(f"distance_transform({mask}, 0.5, [1, 4])", {}).max().item() == 1.0
+
+
+def test_curve_closed_repeats_the_first_point():
+    closed = _visit("curve(4, [0, 0], [1, 0], (p) -> p, [0], true)", {})
+    assert closed.shape == (5, 1)
+    assert closed[0].tolist() == closed[-1].tolist()
+    assert _visit("curve(4, [0, 0], [1, 0], (p) -> p, [0])", {}).shape == (4, 1)
+
+
+def test_morphology_iterations_repeat_the_operation():
+    dot = "[[[[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 1, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]]]"
+    assert _visit(f"dilate({dot}, 3)", {}).sum().item() == 9
+    assert _visit(f"dilate({dot}, 3, 2)", {}).sum().item() == 25
+    assert _visit(f"erode({dot}, 3, 2)", {}).sum().item() == 0
+    assert _visit(f"morph_open({dot}, 3, 2)", {}).sum().item() == 0
+    assert _visit(f"morph_close({dot}, 3, 2)", {}).sum().item() == 25
+    with pytest.raises(ValueError):
+        _visit(f"dilate({dot}, 3, 0)", {})
+
+
+def test_flatten_and_unique_accept_a_dimension():
+    cube = torch.arange(8).reshape(2, 2, 2)
+    assert _visit("flatten(cube, 1)", {"cube": cube}).tolist() == [[0, 1, 2, 3], [4, 5, 6, 7]]
+    assert _visit("flatten(cube, 2)", {"cube": cube}).shape == (2, 2, 2)
+    assert _visit("flatten(cube)", {"cube": cube}).numel() == 8
+    rows = torch.tensor([[1, 2], [1, 2], [3, 4]])
+    assert _visit("unique(rows, 0)", {"rows": rows}).tolist() == [[1, 2], [3, 4]]

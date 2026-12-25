@@ -223,7 +223,7 @@ You can also get the node from comfy manager under the name of More math.
 - `moment(x, a, k)`: k-th moment around center `a`.
 - `cov(x, y, [dims])`: sample covariance globally or along one or more dimensions; without `dims` the flattened inputs must have the same number of elements.
 - `corr(x, y, [dims])` / `correlation`: Pearson correlation globally or along one or more dimensions.
-- `entropy(x)`: Shannon entropy of `softmax(x)` (`x` is treated as logits).
+- `entropy(x, [dim])`: Shannon entropy of `softmax(x)` (`x` is treated as logits); `dim` returns one entropy per slice instead of a single value.
 - `any(x)`: `1.0` if any element is non-zero.
 - `all(x)`: `1.0` if all elements are non-zero.
 - `count(x)` / `length(x)` / `cnt(x)`: number of elements or length.
@@ -244,9 +244,9 @@ You can also get the node from comfy manager under the name of More math.
 - `botk(x, k, [dim])`: same as `topk`, but for smallest values.
 - `topk_ind(x, k, [dim])` / `topk_indices`: top-k indices along `dim`; without `dim`, uses global indices from `flatten()`.
 - `botk_ind(x, k, [dim])` / `botk_indices`: bottom-k indices along `dim`; without `dim`, uses global indices from `flatten()`.
-- `unique(x)`: sorted unique values for tensors and lists.
+- `unique(x, [dim])`: sorted unique values for tensors and lists; with `dim`, the sorted unique slices along that dimension.
 - `where(cond, a, b)`: tensor broadcasting for tensor inputs; recursive truthy selection for lists/scalars.
-- `histogram(x, bins, min, max)` / `hist`: histogram counts from `flatten()` in the given interval
+- `histogram(x, bins, [min], [max])` / `hist`: histogram counts from `flatten()` in the given interval; omitted `min`/`max` use the smallest and largest value
 - `gather(tensor, dim, indices)`: gather values along `dim` using `indices`
 - `scatter(tensor, dim, indices, src)`: scatter values from `src` along `dim` using `indices`
 - `scatter_add(tensor, dim, indices, src)`: scatter-add values from `src` along `dim` using `indices`
@@ -255,14 +255,14 @@ You can also get the node from comfy manager under the name of More math.
 
 #### 2.4 Shape / Structure / Layout
 - `shape(x)`: returns shape as a Python list.
-- `flatten(x)`: flattens tensor or nested list.
+- `flatten(x, [dim])`: flattens tensor or nested list; `dim` flattens from that dimension on and needs a tensor.
 - `reshape(tensor, shape)` / `rshp`: reshape with element-count validation.
 - `squeeze(x, [dim])`: removes singleton dimensions; optional `dim` follows PyTorch semantics.
 - `unsqueeze(x, dim)`: inserts a singleton dimension at `dim`.
 - `transpose(x, dim0, dim1)` / `swapaxes`: swaps two dimensions.
 - `permute(tensor, dims)` / `perm`: reorder dimensions.
 - `crop(tensor, position, size)`: extract a region from tensor or string.
-- `pad(tensor, padding)`: pad tensor.
+- `pad(tensor, padding, [mode], [value])`: pad tensor. `mode` is `constant` (default), `replicate`, `reflect` or `circular`; `value` fills constant padding.
 - `overlay(base, overlay, offset, [opacity], [mode])`: overlay one value/tensor onto another. For tensors, `mode` applies a blend mode from `blend()` to the pasted region.
 - `append(a, b)`: append or concatenate items, lists, and tensors.
 - `repeat(x, count, [dims])`: repeat values; tensor `count` can be a scalar or a per-dimension list when `dims` is provided.
@@ -316,11 +316,11 @@ You can also get the node from comfy manager under the name of More math.
 - `convolution(tensor, ...)` / `conv`: direct convolution. Expects [batch, channel, spatial...] layout.
 
 #### 3.2 Mask Morphology
-- `dilate(x, [kernel_size])`: dilation.
-- `erode(x, [kernel_size])`: erosion.
-- `morph_open(x, [kernel_size])`: opening = erosion followed by dilation.
-- `morph_close(x, [kernel_size])`: closing = dilation followed by erosion.
-- `distance_transform(mask, [threshold])`: exact Euclidean distance in pixels from each pixel inside the mask (above `threshold`, default `0.5`) to the nearest pixel outside it; outside pixels are `0`. Use `distance_transform(1 - mask)` for the distance outside the mask, e.g. for feathering.
+- `dilate(x, [kernel_size], [iterations])`: dilation, repeated `iterations` times (default 1).
+- `erode(x, [kernel_size], [iterations])`: erosion, repeated `iterations` times (default 1).
+- `morph_open(x, [kernel_size], [iterations])`: opening = erosion followed by dilation, repeated `iterations` times (default 1).
+- `morph_close(x, [kernel_size], [iterations])`: closing = dilation followed by erosion, repeated `iterations` times (default 1).
+- `distance_transform(mask, [threshold], [sampling])`: exact Euclidean distance in pixels from each pixel inside the mask (above `threshold`, default `0.5`) to the nearest pixel outside it; outside pixels are `0`. Use `distance_transform(1 - mask)` for the distance outside the mask, e.g. for feathering. `sampling` is the pixel spacing per dimension, a number or a list (default 1).
 
 #### 3.3 Blending
 - `blend(base, top, mode, [opacity])`: blends `top` onto `base` like layers in an image editor; shapes broadcast. Modes: `normal`, `multiply`, `screen`, `overlay`, `soft_light`, `hard_light`, `darken`, `lighten`, `difference`, `exclusion`, `add`, `subtract`, `color_dodge`, `color_burn`. Use `overlay(..., mode)` to place a smaller layer at an offset.
@@ -454,8 +454,8 @@ Same schedules as ComfyUI's scheduler nodes, as a tensor of sigmas for the `SIGM
 - `print(x)`: print value and return it.
 - `print_shape(x)` / `pshp`: print shape and return value.
 - `range(start, end, step)`: numeric sequence as a list.
-- `linspace(start, end, count)`: evenly spaced sequence.
-- `logspace(start, end, count, base)`: logarithmically spaced sequence.
+- `linspace(start, end, count, [endpoint])`: evenly spaced sequence; falsy `endpoint` stops before `end`.
+- `logspace(start, end, count, [base])`: logarithmically spaced sequence; `base` defaults to 10.
 - `nan_to_num(x, nan, posinf, neginf)` / `nvl`: replace `NaN` and infinities.
 - `timestamp()` / `now`: current Unix timestamp.
 - `int(x)`: convert to int32 or nested int values.
@@ -472,7 +472,7 @@ ___
   - `start` and `end` are coordinate lists with one value per shape dimension.
   - `curve` receives the full shape-sized position batch as component fields or a tensor with a trailing coordinate dimension, and returns new positions in the same form. `generator` is called once with those full positions (or the normalized, rotated positions if `curve` is omitted), and returns a scalar tensor with shape `shape`: one value per sample. They run in curve-then-generator order; omitted lambdas pass their input through.
   - `rotation` is an optional list of plane-rotation angles in radians, applied after normalization. A list no longer than the roll-plane count rotates only axes after the first; longer lists rotate all coordinate planes in `(0,1), (0,2), ...` order. Missing angles are zero.
-- `curve(count, start, end, [curve_lambda], [rotation])` - uses the same normalized and rotated coordinate space as `gradient`, then returns sampled points as a float tensor shaped `[point_count, point_dimension]`.
+- `curve(count, start, end, [curve_lambda], [rotation], [closed])` - uses the same normalized and rotated coordinate space as `gradient`, then returns sampled points as a float tensor shaped `[point_count, point_dimension]`. Truthy `closed` repeats the first point as the last one.
   - `start` and `end` are spatial coordinate lists with one value per sample-space dimension. `curve_lambda` receives each normalized, rotated position as a coordinate list or one-dimensional tensor and returns a new point; when omitted, each position passes through unchanged. Rotation follows the same plane order as `gradient`.
 - `halton(count, [shape])` - returns deterministic low-discrepancy points in `[0, 1)` as a float tensor shaped `[count, point_dimension]`. Each coordinate dimension uses the next prime base; `shape` is an optional shape list whose rank determines `point_dimension`, defaulting to the rank of the node's input shape.
 - `grid_points(shape)` - returns every row-major grid coordinate as a float tensor shaped `[product(shape), rank(shape)]`.

@@ -455,11 +455,12 @@ func1:
 		*/
 	| EDGE LPAREN expr (COMMA expr)? RPAREN		# EdgeFunc
 		/**
-		  distance_transform(mask, [threshold]) - Euclidean distance in pixels from each pixel inside the mask to the nearest pixel outside it; outside pixels are 0. Use distance_transform(1 - mask) for the distance outside the mask
+		  distance_transform(mask, [threshold], [sampling]) - Euclidean distance in pixels from each pixel inside the mask to the nearest pixel outside it; outside pixels are 0. Use distance_transform(1 - mask) for the distance outside the mask
 		  - mask: mask or image; values above threshold count as inside
 		  - threshold: inside/outside cutoff (default: 0.5)
+		  - sampling: pixel spacing per dimension as a number or list (default: 1)
 		*/
-	| DISTANCE_TRANSFORM LPAREN expr (COMMA expr)? RPAREN	# DistanceTransformFunc
+	| DISTANCE_TRANSFORM LPAREN expr (COMMA expr)? (COMMA expr)? RPAREN	# DistanceTransformFunc
 		/**
 		  grayscale(image) - replaces the R, G, B entries of the last dimension with their Rec.709 luminance, keeping the shape and extra channels such as alpha
 		  - image: colors with R, G, B as the first three entries of the last dimension
@@ -609,15 +610,17 @@ func1:
 		*/
 	| ERFINV LPAREN expr RPAREN			# ErfinvFunc
 		/**
-		  unique(x) - returns the sorted unique elements of x (tensors are flattened first)
+		  unique(x, [dim]) - returns the sorted unique elements of x (tensors are flattened first), or the unique slices along dim
 		  - x: list or tensor
+		  - dim: dimension whose slices are made unique instead of flattening
 		*/
-	| UNIQUE LPAREN expr RPAREN			# UniqueFunc
+	| UNIQUE LPAREN expr (COMMA expr)? RPAREN	# UniqueFunc
 		/**
-		  flatten(x) - flattens tensor into a 1D tensor
+		  flatten(x, [dim]) - flattens tensor into a 1D tensor, or from dim onward when dim is given
 		  - x: tensor or nested list
+		  - dim: first dimension to flatten; needs a tensor
 		*/
-	| FLATTEN LPAREN expr RPAREN			# FlattenFunc
+	| FLATTEN LPAREN expr (COMMA expr)? RPAREN	# FlattenFunc
 		/**
 		  motion_mask(flow) - generates a motion mask from optical flow
 		  - flow: optical flow [..., 2], e.g. from rife()
@@ -659,39 +662,44 @@ func1:
 		*/
 	| TRIM LPAREN expr RPAREN			# TrimFunc
 		/**
-		  entropy(logits) - computes the Shannon entropy (in nats) of softmax(logits) over all elements
+		  entropy(logits, [dim]) - computes the Shannon entropy (in nats) of softmax(logits) over all elements or over dim
 		  - logits: scores (list or tensor)
+		  - dim: dimension to reduce instead of every element
 		*/
-	| ENTROPY LPAREN expr RPAREN			# EntropyFunc
+	| ENTROPY LPAREN expr (COMMA expr)? RPAREN	# EntropyFunc
 		/**
 		  fft(x) - computes  fast Fourier transform of x
 		  - x: tensor, transformed over all dimensions
 		*/
 	| SFFT LPAREN expr RPAREN			# SfftFunc
 		/**
-		  dilate(x, [kernel_size]) - applies morphological dilation to x with a square kernel (default size 3).
+		  dilate(x, [kernel_size], [iterations]) - applies morphological dilation to x with a square kernel (default size 3).
 		  - x: mask or image with values 0-1
 		  - kernel_size: size of the square kernel (default: 3)
+		  - iterations: number of times to repeat the operation (default: 1)
 		*/
-	| DILATE LPAREN expr (COMMA expr)? RPAREN	# DilateFunc
+	| DILATE LPAREN expr (COMMA expr)? (COMMA expr)? RPAREN	# DilateFunc
 		/**
-		  erode(x, [kernel_size]) - applies morphological erosion to x with a square kernel (default size 3).
+		  erode(x, [kernel_size], [iterations]) - applies morphological erosion to x with a square kernel (default size 3).
 		  - x: mask or image with values 0-1
 		  - kernel_size: size of the square kernel (default: 3)
+		  - iterations: number of times to repeat the operation (default: 1)
 		*/
-	| ERODE LPAREN expr (COMMA expr)? RPAREN	# ErodeFunc
+	| ERODE LPAREN expr (COMMA expr)? (COMMA expr)? RPAREN	# ErodeFunc
 		/**
-		  morph_open(x, [kernel_size]) - applies morphological opening (erosion then dilation) to x with a square kernel (default size 3).
+		  morph_open(x, [kernel_size], [iterations]) - applies morphological opening (erosion then dilation) to x with a square kernel (default size 3).
 		  - x: mask or image with values 0-1
 		  - kernel_size: size of the square kernel (default: 3)
+		  - iterations: number of times to repeat both operations (default: 1)
 		*/
-	| MORPH_OPEN LPAREN expr (COMMA expr)? RPAREN	# MorphOpenFunc
+	| MORPH_OPEN LPAREN expr (COMMA expr)? (COMMA expr)? RPAREN	# MorphOpenFunc
 		/**
-		  morph_close(x, [kernel_size]) - applies morphological closing (dilation then erosion) to x with a square kernel (default size 3).
+		  morph_close(x, [kernel_size], [iterations]) - applies morphological closing (dilation then erosion) to x with a square kernel (default size 3).
 		  - x: mask or image with values 0-1
 		  - kernel_size: size of the square kernel (default: 3)
+		  - iterations: number of times to repeat both operations (default: 1)
 		*/
-	| MORPH_CLOSE LPAREN expr (COMMA expr)? RPAREN	# MorphCloseFunc
+	| MORPH_CLOSE LPAREN expr (COMMA expr)? (COMMA expr)? RPAREN	# MorphCloseFunc
 		/**
 		  int(x) - casts x to integer
 		  - x: value to convert; lists convert each item and text is parsed
@@ -1048,11 +1056,13 @@ func2:
 		*/
 	| LEAKY_RELU LPAREN expr (COMMA expr)? RPAREN		# LeakyReluFunc
 		/**
-		  pad(x, padding) - pads tensor x with specified padding (dim 0 neg, dim 0 pos, dim 1 ...)
+		  pad(x, padding, [mode], [value]) - pads tensor x with specified padding (dim 0 neg, dim 0 pos, dim 1 ...)
 		  - x: tensor to pad
 		  - padding: amounts as [dim0_before, dim0_after, dim1_before, dim1_after, ...]
+		  - mode: padding mode constant (default), replicate, reflect or circular
+		  - value: fill value used by constant padding (default: 0)
 		*/
-	| PAD LPAREN expr COMMA expr RPAREN			# PadFunc
+	| PAD LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? RPAREN	# PadFunc
 		/**
 		  cross(x, y) - computes the cross product of x and y. Last dimension must be 3
 		  - x: vectors with 3 components in the last dimension
@@ -1355,12 +1365,13 @@ func3:
 		*/
 	| SIGM_LAPLACE LPAREN expr COMMA expr COMMA expr (COMMA expr (COMMA expr)?)? RPAREN	# SigmLaplaceFunc
 		/**
-		  linspace(start, stop, count) - creates count evenly spaced values from start to stop (both included). Use range to control the step instead.
+		  linspace(start, stop, count, [endpoint]) - creates count evenly spaced values from start to stop. Use range to control the step instead.
 		  - start: first value
-		  - stop: last value (included)
+		  - stop: last value (included when endpoint is truthy)
 		  - count: number of values
+		  - endpoint: truthy to include stop (default: true)
 		*/
-	| LINSPACE LPAREN expr COMMA expr COMMA expr RPAREN	# LinspaceFunc
+	| LINSPACE LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# LinspaceFunc
 		/**
 		  roll(x, shifts, [dim]) - circularly shifts tensor x along dim (default 0)
 		  - x: tensor
@@ -1465,15 +1476,16 @@ func3:
 		  */
 	| GRADIENT LPAREN expr COMMA expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN # GradientFunc
 		/**
-		  curve(count, start, end, [curve_lambda], [rotation]) - samples a normalized and rotated coordinate space and returns a float tensor shaped [point_count, point_dimension].
+		  curve(count, start, end, [curve_lambda], [rotation], [closed]) - samples a normalized and rotated coordinate space and returns a float tensor shaped [point_count, point_dimension].
 		  - count: nonnegative number of samples along the first sample-space axis; axis 0 of the result is the sample index
 		  - start: spatial coordinate list defining the input-space origin; one coordinate per sample-space dimension
 		  - end: spatial coordinate list defining the input-space endpoint; one coordinate per sample-space dimension, normalized to (1, 0, ..., 0)
 		  - curve_lambda: optional one-argument lambda receiving each normalized, rotated position as a coordinate list or one-dimensional tensor and returning a point as a numeric list or one-dimensional tensor; omitted lambda passes the position through
 		  - rotation: optional list of plane-rotation angles in radians, applied after normalization; uses gradient's plane ordering and defaults omitted angles to zero
 		  - start is normalized to (0, ..., 0); returned point coordinates are not restricted to grid indices
+		  - closed: truthy to repeat the first point as the last one so the samples form a closed loop (default: false)
 		  */
-	| CURVE LPAREN expr COMMA expr COMMA expr (COMMA expr)? (COMMA expr)? RPAREN # CurveGeneratorFunc
+	| CURVE LPAREN expr COMMA expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN	# CurveGeneratorFunc
 		/**
 		  halton(count, [shape]) - returns deterministic low-discrepancy points in [0, 1) as a float tensor shaped [count, point_dimension].
 		  - count: nonnegative number of points
@@ -1632,13 +1644,13 @@ func4:
 		*/
 	| NVL LPAREN expr COMMA expr COMMA expr COMMA expr RPAREN	# NvlFunc
 		/**
-		  logspace(start, stop, count, base) - creates count values from base^start to base^stop, evenly spaced in the exponent
+		  logspace(start, stop, count, [base]) - creates count values from base^start to base^stop, evenly spaced in the exponent
 		  - start: exponent of the first value
 		  - stop: exponent of the last value
 		  - count: number of values
-		  - base: base of the exponent
+		  - base: base of the exponent (default: 10)
 		*/
-	| LOGSPACE LPAREN expr COMMA expr COMMA expr COMMA expr RPAREN	# LogspaceFunc
+	| LOGSPACE LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# LogspaceFunc
 		/**
 		  distance(x1, y1, x2, y2) - computes Euclidean distance between (x1, y1) and (x2, y2)
 		  - x1: x of the first point
@@ -1648,13 +1660,13 @@ func4:
 		*/
 	| DIST LPAREN expr COMMA expr COMMA expr COMMA expr RPAREN	# DistFunc
 		/**
-		  histogram(x, bins, min, max) - counts the elements of flatten(x) in bins equal-width bins over [min, max]
+		  histogram(x, bins, [min], [max]) - counts the elements of flatten(x) in bins equal-width bins over [min, max]
 		  - x: values; flattened
 		  - bins: number of equal-width bins
-		  - min: lower edge of the first bin
-		  - max: upper edge of the last bin
+		  - min: lower edge of the first bin (default: smallest value)
+		  - max: upper edge of the last bin (default: largest value)
 		*/
-	| HISTOGRAM LPAREN expr COMMA expr COMMA expr COMMA expr RPAREN	# HistogramFunc;
+	| HISTOGRAM LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? RPAREN	# HistogramFunc;
 
 func5:
 		/**

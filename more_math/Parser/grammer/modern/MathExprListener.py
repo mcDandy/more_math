@@ -1169,6 +1169,51 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#ComplexFunc.
+    def enterComplexFunc(self, ctx:MathExprParser.ComplexFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#ComplexFunc.
+    def exitComplexFunc(self, ctx:MathExprParser.ComplexFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#PolarFunc.
+    def enterPolarFunc(self, ctx:MathExprParser.PolarFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#PolarFunc.
+    def exitPolarFunc(self, ctx:MathExprParser.PolarFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#RealFunc.
+    def enterRealFunc(self, ctx:MathExprParser.RealFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#RealFunc.
+    def exitRealFunc(self, ctx:MathExprParser.RealFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#ImagFunc.
+    def enterImagFunc(self, ctx:MathExprParser.ImagFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#ImagFunc.
+    def exitImagFunc(self, ctx:MathExprParser.ImagFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#ConjFunc.
+    def enterConjFunc(self, ctx:MathExprParser.ConjFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#ConjFunc.
+    def exitConjFunc(self, ctx:MathExprParser.ConjFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#printFunc.
     def enterPrintFunc(self, ctx:MathExprParser.PrintFuncContext):
         pass

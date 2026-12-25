@@ -325,6 +325,33 @@ func1:
 		*/
 	| ANGL LPAREN expr RPAREN			# anglFunc
 		/**
+		  complex(real, imag) - constructs a complex tensor from real-valued components, broadcasting their shapes
+		  - real: real component
+		  - imag: imaginary component
+		*/
+	| COMPLEX LPAREN expr COMMA expr RPAREN	# ComplexFunc
+		/**
+		  polar(magnitude, phase) - constructs a complex tensor from magnitude and phase in radians
+		  - magnitude: nonnegative real magnitudes
+		  - phase: real phase angles in radians
+		*/
+	| POLAR LPAREN expr COMMA expr RPAREN	# PolarFunc
+		/**
+		  real(x) - returns the real component of each value; real inputs pass through
+		  - x: complex or real values
+		*/
+	| REAL LPAREN expr RPAREN	# RealFunc
+		/**
+		  imag(x) - returns the imaginary component of each value; real inputs return zero
+		  - x: complex or real values
+		*/
+	| IMAG LPAREN expr RPAREN	# ImagFunc
+		/**
+		  conj(x) - returns the complex conjugate of each value; real inputs pass through
+		  - x: complex or real values
+		*/
+	| CONJ LPAREN expr RPAREN	# ConjFunc
+		/**
 		  print(x) - prints the value of x to the console while passing output unchanged
 		  - x: value to print; it is also returned unchanged
 		*/
@@ -2072,6 +2099,11 @@ SIFFT: 'ifft';
 STFT: 'stft';
 ISTFT: 'istft';
 ANGL: 'angle';
+COMPLEX: 'complex';
+POLAR: 'polar';
+REAL: 'real';
+IMAG: 'imag' | 'imaginary';
+CONJ: 'conj' | 'conjugate';
 PRNT: 'print';
 PRINT_SHAPE: 'print_shape' | 'pshp';
 NVL: 'nvl' | 'nan_to_num';

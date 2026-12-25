@@ -349,6 +349,9 @@ You can also get the node from comfy manager under the name of More math.
 - `rfft(x, [dim])`: real-input FFT along `dim` (defaults to the last dimension).
 - `irfft(x, [n], [dim])`: inverse real FFT; `n` and `dim` are optional.
 - `angle(x)`: phase angle of complex values.
+- `complex(real, imag)`: constructs complex values from real and imaginary components; inputs broadcast.
+- `polar(magnitude, phase)`: constructs complex values from magnitudes and phases in radians.
+- `real(x)`, `imag(x)`, `conj(x)` / `conjugate(x)`: access components or take the complex conjugate. `imag` of real input returns zero.
 
 ---
 

@@ -1238,3 +1238,24 @@ def test_stft_istft_round_trip_with_window_options():
         {"spectrum": spectrum},
     )
     torch.testing.assert_close(restored, signal, atol=1e-5, rtol=1e-5)
+
+
+def test_complex_construction_components_and_scalar_operations():
+    real_values = torch.tensor([3.0, -1.0])
+    imag_values = torch.tensor([4.0, 2.0])
+    variables = {"real_values": real_values, "imag_values": imag_values}
+    values = _visit("complex(real_values, imag_values)", variables)
+    torch.testing.assert_close(values, torch.tensor([3 + 4j, -1 + 2j]))
+    torch.testing.assert_close(_visit("real(values)", {"values": values}), real_values)
+    torch.testing.assert_close(_visit("imag(values)", {"values": values}), imag_values)
+    torch.testing.assert_close(_visit("conj(values)", {"values": values}), values.conj())
+    torch.testing.assert_close(
+        _visit("polar([2, 3], [0, 1.5707963267948966])", {}),
+        torch.polar(torch.tensor([2.0, 3.0]), torch.tensor([0.0, math.pi / 2])),
+    )
+    torch.testing.assert_close(_visit("imag(real_values)", variables), torch.zeros_like(real_values))
+
+    scalar = torch.tensor([3 + 4j])
+    torch.testing.assert_close(_visit("abs(scalar)", {"scalar": scalar}), torch.tensor([5.0]))
+    torch.testing.assert_close(_visit("angle(scalar)", {"scalar": scalar}), torch.tensor([math.atan2(4, 3)]))
+    torch.testing.assert_close(_visit("scalar * scalar", {"scalar": scalar}), torch.tensor([-7 + 24j]))

@@ -543,9 +543,9 @@ class UnifiedMathVisitor(MathExprVisitor):
         """
         try:
             if self._is_function(a) or self._is_function(b):
-                if self._is_plain_tensor(a) and a.numel() == 1:
+                if self._is_plain_tensor(a) and a.numel() == 1 and not a.is_complex():
                     a = float(a.flatten()[0].item())
-                if self._is_plain_tensor(b) and b.numel() == 1:
+                if self._is_plain_tensor(b) and b.numel() == 1 and not b.is_complex():
                     b = float(b.flatten()[0].item())
                 return self._lift_binary_operation(a, b, torch_op, scalar_op, ctx)
 
@@ -570,9 +570,9 @@ class UnifiedMathVisitor(MathExprVisitor):
 
             if self._is_math_dict(a) or self._is_math_dict(b):
                 return self._map_math_dict(lambda left, right: self._bin_op(left, right, torch_op, scalar_op, ctx), a, b)
-            if self._is_plain_tensor(a) and a.numel() == 1:
+            if self._is_plain_tensor(a) and a.numel() == 1 and not a.is_complex():
                 a = float(a.flatten()[0].item())
-            if self._is_plain_tensor(b) and b.numel() == 1:
+            if self._is_plain_tensor(b) and b.numel() == 1 and not b.is_complex():
                 b = float(b.flatten()[0].item())
 
             # one of them is a list and one is tensor
@@ -637,7 +637,7 @@ class UnifiedMathVisitor(MathExprVisitor):
             return LiftedFunction(a.arity, (a,), torch_op, scalar_op, None, unary=True)
         if self._is_math_dict(a):
             return self._map_math_dict(lambda value: self._unary_op(value, torch_op, scalar_op), a)
-        if self._is_plain_tensor(a) and a.numel() == 1:
+        if self._is_plain_tensor(a) and a.numel() == 1 and not a.is_complex():
             a = float(a.flatten()[0].item())
 
         if self._is_nested_tensor(a):
@@ -1436,7 +1436,65 @@ class UnifiedMathVisitor(MathExprVisitor):
         return self._unary_op((yield ctx.expr()), F.silu, scalar_silu)
 
     def visitAnglFunc(self, ctx):
-        return self._unary_op((yield ctx.expr()), torch.angle, lambda x: math.atan2(0, x) if x < 0 else 0)
+        return self._unary_op(
+            (yield ctx.expr()),
+            torch.angle,
+            lambda x: math.atan2(x.imag, x.real) if isinstance(x, complex) else math.atan2(0, x) if x < 0 else 0,
+        )
+
+    def _complex_pair(self, first, second, ctx, name):
+        first = self._promote_to_tensor(first)
+        second = self._promote_to_tensor(second)
+        if first.is_complex() or second.is_complex():
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} expects real-valued inputs")
+        if first.dtype in _FLOAT8_DTYPES or not first.is_floating_point():
+            first = first.float()
+        if second.dtype in _FLOAT8_DTYPES or not second.is_floating_point():
+            second = second.float()
+        dtype = torch.promote_types(first.dtype, second.dtype)
+        if dtype in (torch.float16, torch.bfloat16):
+            dtype = torch.float32
+        first, second = torch.broadcast_tensors(first.to(dtype), second.to(dtype))
+        return first, second
+
+    def visitComplexFunc(self, ctx):
+        real, imag = self._complex_pair(
+            (yield ctx.expr(0)),
+            (yield ctx.expr(1)),
+            ctx,
+            "complex",
+        )
+        return torch.complex(real, imag)
+
+    def visitPolarFunc(self, ctx):
+        magnitude, phase = self._complex_pair(
+            (yield ctx.expr(0)),
+            (yield ctx.expr(1)),
+            ctx,
+            "polar",
+        )
+        return torch.polar(magnitude, phase)
+
+    def visitRealFunc(self, ctx):
+        return self._unary_op(
+            (yield ctx.expr()),
+            torch.real,
+            lambda x: x.real if isinstance(x, complex) else x,
+        )
+
+    def visitImagFunc(self, ctx):
+        return self._unary_op(
+            (yield ctx.expr()),
+            lambda x: torch.imag(x) if x.is_complex() else torch.zeros_like(x),
+            lambda x: x.imag if isinstance(x, complex) else 0.0,
+        )
+
+    def visitConjFunc(self, ctx):
+        return self._unary_op(
+            (yield ctx.expr()),
+            torch.conj,
+            lambda x: x.conjugate() if isinstance(x, complex) else x,
+        )
 
     def visitPrintFunc(self, ctx):
         val = (yield ctx.expr())

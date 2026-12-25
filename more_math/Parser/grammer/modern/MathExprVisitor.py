@@ -654,6 +654,31 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#ComplexFunc.
+    def visitComplexFunc(self, ctx:MathExprParser.ComplexFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#PolarFunc.
+    def visitPolarFunc(self, ctx:MathExprParser.PolarFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#RealFunc.
+    def visitRealFunc(self, ctx:MathExprParser.RealFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#ImagFunc.
+    def visitImagFunc(self, ctx:MathExprParser.ImagFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#ConjFunc.
+    def visitConjFunc(self, ctx:MathExprParser.ConjFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#printFunc.
     def visitPrintFunc(self, ctx:MathExprParser.PrintFuncContext):
         return self.visitChildren(ctx)

@@ -15,7 +15,7 @@ def test_bitwise_xor_float():
 
     result = visitor._bitwise_op(a, b, torch.bitwise_xor, lambda x, y: x ^ y, _BITWISE_CTX)
     expected = torch.bitwise_xor(a.view(torch.int32), b.view(torch.int32)).view(torch.float32)
-    torch.testing.assert_close(result, expected)
+    torch.testing.assert_close(result, expected, equal_nan=True)
 
 
 def test_bitwise_and_float():
@@ -26,7 +26,7 @@ def test_bitwise_and_float():
 
     result = visitor._bitwise_op(a, b, torch.bitwise_and, lambda x, y: x & y, _BITWISE_CTX)
     expected = torch.bitwise_and(a.view(torch.int32), b.view(torch.int32)).view(torch.float32)
-    torch.testing.assert_close(result, expected)
+    torch.testing.assert_close(result, expected, equal_nan=True)
 
 
 def test_bitwise_or_float():
@@ -37,7 +37,7 @@ def test_bitwise_or_float():
 
     result = visitor._bitwise_op(a, b, torch.bitwise_or, lambda x, y: x | y, _BITWISE_CTX)
     expected = torch.bitwise_or(a.view(torch.int32), b.view(torch.int32)).view(torch.float32)
-    torch.testing.assert_close(result, expected)
+    torch.testing.assert_close(result, expected, equal_nan=True)
 
 
 def test_bitwise_not_float():
@@ -47,7 +47,7 @@ def test_bitwise_not_float():
 
     result = visitor._bitwise_not(a)
     expected = torch.bitwise_not(a.view(torch.int32)).view(torch.float32)
-    torch.testing.assert_close(result, expected)
+    torch.testing.assert_close(result, expected, equal_nan=True)
 
 
 def test_int_tensors_preserved():

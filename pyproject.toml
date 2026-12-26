@@ -64,7 +64,9 @@ allow_untyped_defs = true
 disable_error_code = "attr-defined"
 
 [tool.ruff]
-# extend-exclude = ["static", "ci/templates"]
+# ANTLR emits the parser/lexer under grammer/, and regenerates it on every
+# compile.ps1 run, so linting it only creates churn in generated files.
+extend-exclude = ["more_math/Parser/grammer"]
 line-length = 140
 src = ["src", "tests"]
 target-version = "py39"

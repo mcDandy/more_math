@@ -1,3 +1,5 @@
+import os
+
 import pytest
 import torch
 
@@ -42,7 +44,7 @@ def test_spectrogram_to_audio_execute_reports_incompatible_channels():
 def test_batch_lora_rejects_empty_model_strengths(monkeypatch):
     monkeypatch.setattr(
         "more_math.BatchLoraNode.folder_paths.get_filename_list",
-        lambda _: ["style\\adapter.safetensors"],
+        lambda _: [os.path.join("style", "adapter.safetensors")],
     )
 
     def parse_strengths(expression, stack, lora_list, lora_count, base_model):

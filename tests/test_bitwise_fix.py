@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Quick test to verify bitwise operations work with tensors"""
 import sys
-sys.path.insert(0, r'D:\stability\Data\Packages\ComfyUI')
 
 import torch
-from custom_nodes.more_math.more_math.Parser.UnifiedMathVisitor import UnifiedMathVisitor
+from more_math.Parser.UnifiedMathVisitor import UnifiedMathVisitor
 
 def test_bitwise_xor_float():
     """Test XOR with float tensors (the reported bug)"""

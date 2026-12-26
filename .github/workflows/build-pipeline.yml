@@ -72,13 +72,25 @@ jobs:
         run: |
           ruff check .
 
-      - name: Run Tests
+      - name: Run Tests (CPU)
         env:
           # comfy, comfy_api and folder_paths are top-level imports in the nodes
           # and tests, so the cloned ComfyUI has to be importable.
           PYTHONPATH: ../ComfyUI-repo
         run: |
-          pytest tests/
+          python - <<'PY'
+          import sys
+          import comfy.options
+
+          comfy.options.enable_args_parsing()
+          sys.argv = ["pytest", "--cpu"]
+          import comfy.model_management
+
+          sys.argv = ["pytest"]
+          import pytest
+
+          raise SystemExit(pytest.main(["tests/"]))
+          PY
 
       - name: Restore original pyproject.toml
         if: always()

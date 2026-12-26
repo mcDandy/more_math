@@ -1,0 +1,33 @@
+#!/bin/sh
+# Autofixes lint before a push and refuses to push while the tree is not lint
+# clean. Enable it once per clone with:
+#   git config core.hooksPath .githooks
+
+set -u
+
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+
+if command -v ruff >/dev/null 2>&1; then
+    ruff_cmd="ruff"
+elif python -m ruff --version >/dev/null 2>&1; then
+    ruff_cmd="python -m ruff"
+else
+    echo "pre-push: ruff not found on PATH, skipping lint"
+    exit 0
+fi
+
+# Comparing the diff against HEAD tells us whether ruff edited anything, even in
+# a file the pusher had already changed.
+before=$(git diff HEAD 2>/dev/null | cksum)
+
+if ! $ruff_cmd check --fix .; then
+    echo "pre-push: ruff found errors that need a manual fix" >&2
+    exit 1
+fi
+
+if [ "$(git diff HEAD 2>/dev/null | cksum)" != "$before" ]; then
+    echo "pre-push: ruff --fix changed tracked files, amend or commit them and push again" >&2
+    git --no-pager diff --stat
+    exit 1
+fi

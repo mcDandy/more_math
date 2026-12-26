@@ -1,0 +1,2 @@
+# Shell hooks must keep LF endings or the shell chokes on the CR.
+.githooks/* text eol=lf

@@ -484,6 +484,15 @@ def test_random_generators():
     assert res_p.shape == (1, 1, 1, 1)
     assert torch.all(res_p >= 0)
 
+    bernoulli_params = parse_and_visit("randb(123, probs)", {"probs": torch.tensor([[0.0, 0.5], [1.0, 0.25]])})
+    assert bernoulli_params.shape == (2, 2)
+
+    poisson_params = parse_and_visit("randp(123, rates)", {"rates": torch.tensor([[1.0, 2.0], [3.0, 4.0]])})
+    assert poisson_params.shape == (2, 2)
+
+    binomial_params = parse_and_visit("randbin(123, trials, probs)", {"trials": torch.tensor([[2.0, 3.0], [4.0, 5.0]]), "probs": 0.5})
+    assert binomial_params.shape == (2, 2)
+
 
 def test_random_generators_with_list_shape():
     vars = {}

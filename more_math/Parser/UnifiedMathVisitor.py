@@ -4087,8 +4087,10 @@ class UnifiedMathVisitor(MathExprVisitor):
         if shape_is_explicit:
             shape_arg = (yield ctx.expr(2))
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "bernoulli")
-        if self._is_tensor(p):
-            return torch.bernoulli(p, generator=generator).to(device=self.device)
+        shape_arg = self._random_parameter_shape([p], shape_arg, shape_is_explicit)
+        if self._is_tensor(p) or self._is_list(p):
+            probability = self._random_parameter_tensor(p, shape_arg)
+            return torch.bernoulli(probability, generator=generator)
         return torch.bernoulli(torch.full(shape_arg, p, device=self.device), generator=generator)
 
     def visitPoissonFunc(self, ctx):
@@ -4101,8 +4103,10 @@ class UnifiedMathVisitor(MathExprVisitor):
         if shape_is_explicit:
             shape_arg = (yield ctx.expr(2))
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "poisson")
-        if self._is_tensor(lam):
-            return torch.poisson(lam, generator=generator).to(device=self.device)
+        shape_arg = self._random_parameter_shape([lam], shape_arg, shape_is_explicit)
+        if self._is_tensor(lam) or self._is_list(lam):
+            rate = self._random_parameter_tensor(lam, shape_arg)
+            return torch.poisson(rate, generator=generator)
         return torch.poisson(torch.full(shape_arg, lam, device=self.device), generator=generator)
 
     def visitGammaDistFunc(self, ctx):
@@ -4278,14 +4282,16 @@ class UnifiedMathVisitor(MathExprVisitor):
         seed_val = yield ctx.expr(0)
         seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
         n_val = yield ctx.expr(1)
-        n = torch.as_tensor(n_val, device=self.device, dtype=torch.float32)
         p_val = yield ctx.expr(2)
-        p = torch.as_tensor(p_val, device=self.device, dtype=torch.float32)
         shape_arg = self.shape
-        if len(ctx.expr()) > 3:
+        shape_is_explicit = len(ctx.expr()) > 3
+        if shape_is_explicit:
             shape_arg = (yield ctx.expr(3))
 
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "binomial")
+        shape_arg = self._random_parameter_shape([n_val, p_val], shape_arg, shape_is_explicit)
+        n = self._random_parameter_tensor(n_val, shape_arg) if self._is_tensor(n_val) or self._is_list(n_val) else float(n_val)
+        p = self._random_parameter_tensor(p_val, shape_arg) if self._is_tensor(p_val) or self._is_list(p_val) else float(p_val)
         generator = torch.Generator(device=self.device).manual_seed(seed)
         return torch.empty(shape_arg, device=self.device).binomial_(
             n, p, generator=generator

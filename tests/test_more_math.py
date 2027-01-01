@@ -422,7 +422,7 @@ def test_nested_tensor_support():
     l_in = {"samples": nt_in}
 
     # The base V0 variable returns the original NestedTensor unchanged.
-    result_list, stack = node.execute(Expression="V0", V={"V0": l_in}, F={}, batching=0)
+    result_list, stack = node.execute(Expression="V0", V={"V0": l_in}, F={}, batching=0, length_mismatch="tile")
     assert len(result_list) == 1
     samples = result_list[0]["samples"]
     assert getattr(samples, "is_nested", False), "V0 should return the original NestedTensor"
@@ -431,20 +431,20 @@ def test_nested_tensor_support():
 
     # Component access uses V0_0, V0_1, ...
     # Arithmetic on the whole NestedTensor returns a single NestedTensor again
-    result_list, stack = node.execute(Expression="V0 * 0.5 + 0.1", V={"V0": l_in}, F={}, batching=0)
+    result_list, stack = node.execute(Expression="V0 * 0.5 + 0.1", V={"V0": l_in}, F={}, batching=0, length_mismatch="tile")
     assert len(result_list) == 1
     samples = result_list[0]["samples"]
     assert getattr(samples, "is_nested", False), "Arithmetic on a NestedTensor should return a NestedTensor"
     assert torch.allclose(samples.tensors[0], torch.full((1, 4, 32, 32), 0.6))
     assert torch.allclose(samples.tensors[1], torch.full((2, 4, 32, 32), 1.1))
 
-    result_list, stack = node.execute(Expression="V0_0 + 1.0", V={"V0": l_in}, F={}, batching=0)
+    result_list, stack = node.execute(Expression="V0_0 + 1.0", V={"V0": l_in}, F={}, batching=0, length_mismatch="tile")
     res_0 = result_list[0]["samples"]
     assert isinstance(res_0, torch.Tensor), f"Expected torch.Tensor, got {type(res_0)}"
     assert not getattr(res_0, "is_nested", False), "Result should be a regular tensor, not NestedTensor"
     assert torch.allclose(res_0, torch.full((1, 4, 32, 32), 2.0))
 
-    result_list, stack = node.execute(Expression="V0_1 + 1.0", V={"V0": l_in}, F={}, batching=0)
+    result_list, stack = node.execute(Expression="V0_1 + 1.0", V={"V0": l_in}, F={}, batching=0, length_mismatch="tile")
     res_1 = result_list[0]["samples"]
     assert torch.allclose(res_1, torch.full((2, 4, 32, 32), 3.0))
 
@@ -461,7 +461,7 @@ def test_nested_tensor_support_position_v1():
     base_latent = {"samples": torch.zeros((1, 4, 32, 32))}
 
     # V1 returns the original NestedTensor unchanged for downstream compatibility
-    result_list, _ = node.execute(Expression="V1", V={"V0": base_latent, "V1": l_in}, F={}, batching=0)
+    result_list, _ = node.execute(Expression="V1", V={"V0": base_latent, "V1": l_in}, F={}, batching=0, length_mismatch="tile")
     assert len(result_list) == 1
     samples = result_list[0]["samples"]
     assert getattr(samples, "is_nested", False)
@@ -469,7 +469,7 @@ def test_nested_tensor_support_position_v1():
     assert torch.allclose(samples.tensors[1], torch.full((2, 4, 32, 32), 20.0))
 
     # Arithmetic over the whole NestedTensor returns a NestedTensor again
-    result_list, _ = node.execute(Expression="V1 * 0.5 + 0.1", V={"V0": base_latent, "V1": l_in}, F={}, batching=0)
+    result_list, _ = node.execute(Expression="V1 * 0.5 + 0.1", V={"V0": base_latent, "V1": l_in}, F={}, batching=0, length_mismatch="tile")
     assert len(result_list) == 1
     samples = result_list[0]["samples"]
     assert getattr(samples, "is_nested", False)
@@ -477,23 +477,23 @@ def test_nested_tensor_support_position_v1():
     assert torch.allclose(samples.tensors[1], torch.full((2, 4, 32, 32), 10.1))
 
     # Component access for a NestedTensor at position V1
-    result_list, _ = node.execute(Expression="V1_0 + V1_1", V={"V0": base_latent, "V1": l_in}, F={}, batching=0)
+    result_list, _ = node.execute(Expression="V1_0 + V1_1", V={"V0": base_latent, "V1": l_in}, F={}, batching=0, length_mismatch="tile")
     assert torch.allclose(result_list[0]["samples"], torch.full((2, 4, 32, 32), 30.0))
 
     # Legacy alias b should map to the first component of V1
-    result_list, _ = node.execute(Expression="b * 2.0", V={"V0": base_latent, "V1": l_in}, F={}, batching=0)
+    result_list, _ = node.execute(Expression="b * 2.0", V={"V0": base_latent, "V1": l_in}, F={}, batching=0, length_mismatch="tile")
     assert torch.allclose(result_list[0]["samples"], torch.full((1, 4, 32, 32), 20.0))
 
     # V list variable contains the original V inputs; NestedTensor V1 supports indexing its components
-    result_list, _ = node.execute(Expression="V[1][0] + 5.0", V={"V0": base_latent, "V1": l_in}, F={}, batching=0)
+    result_list, _ = node.execute(Expression="V[1][0] + 5.0", V={"V0": base_latent, "V1": l_in}, F={}, batching=0, length_mismatch="tile")
     assert torch.allclose(result_list[0]["samples"], torch.full((1, 4, 32, 32), 15.0))
 
     # V0 is a regular latent (not NestedTensor)
-    result_list, _ = node.execute(Expression="V[0] + 5.0", V={"V0": base_latent, "V1": l_in}, F={}, batching=0)
+    result_list, _ = node.execute(Expression="V[0] + 5.0", V={"V0": base_latent, "V1": l_in}, F={}, batching=0, length_mismatch="tile")
     assert torch.allclose(result_list[0]["samples"], torch.full((1, 4, 32, 32), 5.0))
 
     # V1_1 is a direct component variable
-    result_list, _ = node.execute(Expression="V1_1", V={"V0": base_latent, "V1": l_in}, F={}, batching=0)
+    result_list, _ = node.execute(Expression="V1_1", V={"V0": base_latent, "V1": l_in}, F={}, batching=0, length_mismatch="tile")
     assert torch.allclose(result_list[0]["samples"], torch.full((2, 4, 32, 32), 20.0))
 
 

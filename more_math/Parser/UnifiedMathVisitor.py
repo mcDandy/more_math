@@ -4290,12 +4290,10 @@ class UnifiedMathVisitor(MathExprVisitor):
 
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "binomial")
         shape_arg = self._random_parameter_shape([n_val, p_val], shape_arg, shape_is_explicit)
-        n = self._random_parameter_tensor(n_val, shape_arg) if self._is_tensor(n_val) or self._is_list(n_val) else float(n_val)
-        p = self._random_parameter_tensor(p_val, shape_arg) if self._is_tensor(p_val) or self._is_list(p_val) else float(p_val)
+        n = self._random_parameter_tensor(n_val, shape_arg) if self._is_tensor(n_val) or self._is_list(n_val) else torch.full(shape_arg, float(n_val), dtype=torch.float32, device=self.device)
+        p = self._random_parameter_tensor(p_val, shape_arg) if self._is_tensor(p_val) or self._is_list(p_val) else torch.full(shape_arg, float(p_val), dtype=torch.float32, device=self.device)
         generator = torch.Generator(device=self.device).manual_seed(seed)
-        return torch.empty(shape_arg, device=self.device).binomial_(
-            n, p, generator=generator
-    )
+        return torch.binomial(n, p, generator=generator)
 
     def visitNvlFunc(self, ctx):
         v = yield ctx.expr(0)

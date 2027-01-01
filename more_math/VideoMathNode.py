@@ -47,12 +47,12 @@ def _build_video_output(images, waveform, sample_rate, source_video):
 
 class VideoMathNode(io.ComfyNode):
     """
-    Enables math expressions on Audio.
+    Enables math expressions on Videos with autogrow support.
 
     Inputs:
-        I: Autogrow image inputs (I0, I1, ...)
+        V: Autogrow video inputs (V0, V1, ...)
         F: Autogrow float inputs (F0, F1, ...)
-        Image: Expression
+        Expression: applied to the video image tensor
     """
 
     @classmethod

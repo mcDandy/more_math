@@ -13,6 +13,13 @@ from .ParseTree import MrmthParseTree
 
 
 class SelectiveGuiderMathNode(io.ComfyNode):
+    """
+    Enables math expressions on activations hooked from inside a Guider's model.
+
+    hook_target and layer_x/all_layers select which blocks are hooked; the
+    expression sees the activation as inp and returns the replacement.
+    """
+
     @classmethod
     def define_schema(cls) -> io.Schema:
         return io.Schema(

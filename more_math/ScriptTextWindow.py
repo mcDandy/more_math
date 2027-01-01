@@ -5,6 +5,9 @@ from .Parser.dead_code import remove_dead_code
 from .Parser.tree_optimization import optimize_tree
 
 class ScriptTextInput(io.ComfyNode):
+    """
+    Outputs a parsed math expression as a tree so other math nodes can share one script.
+    """
 
     @classmethod
     def define_schema(cls) -> io.Schema:

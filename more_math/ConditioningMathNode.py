@@ -9,12 +9,13 @@ from .ParseTree import MrmthParseTree
 
 class ConditioningMathNode(io.ComfyNode):
     """
-    Enables math expressions on Audio.
+    Enables math expressions on Conditioning with autogrow support.
 
     Inputs:
-        I: Autogrow image inputs (I0, I1, ...)
+        V: Autogrow conditioning inputs (V0, V1, ...)
         F: Autogrow float inputs (F0, F1, ...)
-        Image: Expression
+        Expression: applied to the conditioning tensor
+        Expression_pi: applied to the pooled output
     """
 
     @classmethod

@@ -198,6 +198,14 @@ class CurveObjectMathExecutor(CurveFunctionExecutor):
 
 
 class CurveMathNode(io.ComfyNode):
+    """
+    Enables math expressions on Curves.
+
+    In "decomposed" mode the expression works on the control-point arrays V0, V1, ...
+    as [N, 2] tensors. In "function" mode the curves are exposed as samplable
+    functions and the expression describes the resulting curve.
+    """
+
     @classmethod
     def define_schema(cls) -> io.Schema:
         return io.Schema(

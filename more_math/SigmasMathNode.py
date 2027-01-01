@@ -7,12 +7,12 @@ import copy
 
 class SigmasMathNode(io.ComfyNode):
     """
-    Enables math expressions on Images with autogrow support.
+    Enables math expressions on Sigmas with autogrow support.
 
     Inputs:
-        I: Autogrow image inputs (I0, I1, ...)
+        V: Autogrow sigmas inputs (V0, V1, ...)
         F: Autogrow float inputs (F0, F1, ...)
-        Image: Expression
+        Expression: Math expression to evaluate
     """
 
     @classmethod
@@ -28,14 +28,14 @@ class SigmasMathNode(io.ComfyNode):
                 io.MultiType.Input(
                     io.String.Input("Expression", default="V0", multiline=False),
                     types=[io.String,MrmthParseTree],
-                    tooltip="Expression to apply on input images",
+                    tooltip="Expression to apply on input sigmas",
                 ),
                 io.Combo.Input(
                     id="length_mismatch",
                     options=["do nothing","error","tile", "pad"],
                     display_name="on size mismatch",
                     default="error",
-                    tooltip="How to handle mismatched image batch sizes. tile: repeat shorter inputs; error: raise error on mismatch; pad: treat missing frames as zero."
+                    tooltip="How to handle mismatched sigma lengths. tile: repeat shorter inputs; error: raise error on mismatch; pad: treat missing entries as zero."
                 ),
                 MrmthStack.Input(id="stack", tooltip="Access stack between nodes",optional=True)
             ],

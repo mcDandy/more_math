@@ -874,10 +874,11 @@ class UnifiedMathVisitor(MathExprVisitor):
         if var_name == "depth":
             return float(self.depth)
         if var_name in self.variables:
-            res = self.variables[var_name]
-            return res
+            return self.variables[var_name]
+        if var_name in self.functions:
+            return self.functions[var_name]
         raise ValueError(self._unknown_name_error(
-            ctx, f"Variable '{var_name}' not found", var_name, self.variables
+            ctx, f"Variable '{var_name}' not found", var_name, set(self.variables) | set(self.functions)
         ))
 
     def _unknown_name_error(self, ctx, message, name, candidates):
@@ -3799,10 +3800,10 @@ class UnifiedMathVisitor(MathExprVisitor):
         if ctx.paramList():
             params = [node.getText() for node in ctx.paramList().VARIABLE()]
 
-        self.functions[func_name] = {
-            "params": params,
-            "body": ctx.block() if ctx.block() else ctx.expr()
-        }
+        function = LambdaFunction(params, ctx.block() if ctx.block() else ctx.expr(), self.variables, self.functions)
+        self.variables[func_name] = function
+        self.functions[func_name] = function
+        function.functions[func_name] = function
         return None
 
     def _callee_name(self, ctx):
@@ -3834,42 +3835,13 @@ class UnifiedMathVisitor(MathExprVisitor):
                 raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {callee.getText()} is not callable")
             return (yield from self._invoke_function(function, args, ctx))
 
-        # 1) callable held in a variable: lambda, native function, or lifted function
-        stored = self.variables[func_name] if func_name in self.variables else None
-        if isinstance(stored, FunctionValue):
+        if func_name in self.variables:
+            stored = self.variables[func_name]
+            if not isinstance(stored, FunctionValue):
+                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {func_name} is not callable")
             return (yield from self._invoke_function(stored, args, ctx, func_name))
-        # 2) existující uživatelské funkce (bez změn)
         if func_name in self.functions:
-            func_def = self.functions[func_name]
-            params = func_def["params"]
-
-            if len(args) != len(params):
-                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: Function '{func_name}' expects {len(params)} arguments, got {len(args)}"
-                )
-
-            # Create a new scope for function execution
-            new_vars = self.variables.copy()
-            for param, arg in zip(params, args):
-                new_vars[param] = arg
-
-            # Push current variables to scope stack
-            self._scope_stack.append(self.variables)
-
-            # Update variables and depth
-            self.variables = new_vars
-            self.depth += 1
-            self.variables["depth"] = float(self.depth)
-
-            try:
-                return (yield func_def["body"])
-            except ReturnSignal as signal:
-                return signal.value
-            except (BreakSignal, ContinueSignal):
-                raise ValueError(f"{ctx.start.line}:{ctx.start.column}: break/continue outside of a loop in function '{func_name}'")
-            finally:
-                # Restore variables and depth
-                self.variables = self._scope_stack.pop()
-                self.depth -= 1
+            return (yield from self._invoke_function(self.functions[func_name], args, ctx, func_name))
 
         candidates = set(self.variables) | set(self.functions)
         raise ValueError(self._unknown_name_error(
@@ -6793,8 +6765,8 @@ class UnifiedMathVisitor(MathExprVisitor):
 
     def _invoke_function(self, function, args, ctx=None, name="function"):
         if len(args) != function.arity:
-            label = "Lambda" if isinstance(function, LambdaFunction) else "Function"
             prefix = f"{ctx.start.line}:{ctx.start.column}: " if ctx is not None else ""
+            label = "Lambda" if isinstance(function, LambdaFunction) else "Function"
             raise ValueError(f"{prefix}{label} expects {function.arity} arguments, got {len(args)}")
 
         if isinstance(function, NativeFunction):

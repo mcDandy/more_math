@@ -16,6 +16,11 @@ grammar MathExpr;
 // Top-level entry point
 start: (funcDef | varDef | stmt)* expr SEMICOLON? EOF;
 
+/**
+  Named functions remain explicit declarations and their names can also be used as function values.
+  - function values can be passed, returned, stored, and combined with other function values
+  - a variable with the same name takes precedence when resolving an identifier or call
+*/
 funcDef:
 	VARIABLE LPAREN paramList? RPAREN ARROW (expr | block) SEMICOLON # FunctionDef;
 

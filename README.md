@@ -27,11 +27,12 @@ You can also get the node from comfy manager under the name of More math.
 - Vector math with list literals `[v1, v2, ...]` and mixed operations between lists, scalars, and tensors.
 - Custom functions `funcname(variable, variable, ...)->expression;`
   - can be used later in expressions and in other custom functions,
-  - can accept and return lambda values,
+  - their names are function values that can be stored, passed, returned, and combined with other functions,
+  - can accept and return lambda or named function values,
   - local/nested function definitions are supported,
   - shadowing built-in functions is not supported,
   - recursion is allowed, so be careful.
-- Function values support pointwise arithmetic and unary math: `f + g`, `f * 2`, and `sin(f)` create new functions. Combining functions with values, lists, or tensors also gives a function, so call it before using reductions; text is the one operand a function cannot be combined with. Function operands must have matching argument counts. For example, `compose = (f, g) -> (x) -> f(g(x))` defines function composition.
+- Function values support pointwise arithmetic and unary math: `f + g`, `f * 2`, and `sin(f)` create new functions. Combining functions with values, lists, or tensors also gives a function, so call it before using reductions; text is the one operand a function cannot be combined with. Function operands must have matching argument counts. For example, `plus(x, y) -> x + y; times(x, y) -> x * y; (plus * times * plus)(2, 3)` returns `150`.
 - Any expression that evaluates to a function can be called: `(f + g)(x)`, `fs[0](x)`, `f(1)(2)`. Calling anything else reports that it is not callable.
 - Custom variables `varname=expression;`
   - can be used later in the same expression chain,

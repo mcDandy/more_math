@@ -130,6 +130,31 @@ def test_any_expression_can_be_called():
     assert _visit("f = (x) -> (x) -> x * 3; f(2)(5)", {}) == 15
 
 
+def test_named_functions_are_first_class_values():
+    assert _visit(
+        "plus(x, y) -> x + y; times(x, y) -> x * y; (plus * times * plus)(2, 3)",
+        {},
+    ) == 150
+    assert _visit("increment(x) -> x + 1; apply(f, x) -> f(x); apply(increment, 2)", {}) == 3
+    assert _visit("increment(x) -> x + 1; make() -> increment; f = make(); f(2)", {}) == 3
+    assert _visit(
+        "helper(x) -> x + 1; apply(x) -> helper(x); helper(x) -> x + 2; apply(1)",
+        {},
+    ) == 2
+
+
+def test_named_functions_capture_variables_like_lambdas():
+    lambda_expression = "offset = 1; f = (x) -> x + offset; offset = 2; f(0)"
+    named_expression = "offset = 1; f(x) -> x + offset; offset = 2; f(0)"
+    assert _visit(lambda_expression, {}) == _visit(named_expression, {}) == 1
+
+
+def test_variable_bindings_shadow_named_functions():
+    with pytest.raises(ValueError, match="f is not callable"):
+        _visit("f(x) -> x; f = 1; f(2)", {})
+    assert _visit("f = 1; f(x) -> x; f(2)", {}) == 2
+
+
 def test_lambda_closes_over_named_functions_from_its_block():
     expression = (
         "make = () -> { helper(x) -> x + 1; return (y) -> helper(y); }; "

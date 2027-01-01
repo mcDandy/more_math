@@ -1077,6 +1077,9 @@ class UnifiedMathVisitor(MathExprVisitor):
                     idx = int(idx.item())
                     idx = self._normalize_index_value(idx, len(current), ctx, "list")
                     current = current[idx]
+                elif isinstance(idx, (list, tuple)):
+                    idx = [self._normalize_index_value(int(i), len(current), ctx, "list") for i in idx]
+                    current = [current[i] for i in idx]
                 else:
                     idx = self._normalize_index_value(int(idx), len(current), ctx, "list")
                     current = current[idx]

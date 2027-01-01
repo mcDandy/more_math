@@ -494,6 +494,19 @@ def test_random_generators():
     assert binomial_params.shape == (2, 2)
 
 
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
+def test_seeded_distributions_preserve_cpu_and_cuda_rng_state():
+    params = torch.tensor([2.0, 3.0], device="cuda")
+    visitor = UnifiedMathVisitor({"params": params}, shape=(2,), device=params.device)
+    for expression in ("randg(123, params, 3.0)", "randbeta(123, params, 3.0)", "randchi2(123, params)", "randt(123, params)"):
+        torch.manual_seed(987654)
+        cpu_state = torch.get_rng_state().clone()
+        cuda_state = torch.cuda.get_rng_state().clone()
+        visitor.visit(parse_expr(expression))
+        assert torch.equal(torch.get_rng_state(), cpu_state), expression
+        assert torch.equal(torch.cuda.get_rng_state(), cuda_state), expression
+
+
 def test_random_generators_with_list_shape():
     vars = {}
 

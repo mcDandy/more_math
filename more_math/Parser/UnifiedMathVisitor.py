@@ -4019,6 +4019,12 @@ class UnifiedMathVisitor(MathExprVisitor):
         value = torch.as_tensor(value, dtype=torch.float32, device=self.device)
         return torch.broadcast_to(value, shape)
 
+    def _sample_torch_distribution(self, distribution, seed, shape, tensor_params):
+        with torch.random.fork_rng():
+            torch.manual_seed(seed)
+            result = distribution.sample() if tensor_params else distribution.sample(torch.Size(shape))
+        return result.to(device=self.device)
+
     def visitExponentialFunc(self, ctx):
         seed_val = yield ctx.expr(0)
         lambd_val = yield ctx.expr(1)
@@ -4128,14 +4134,8 @@ class UnifiedMathVisitor(MathExprVisitor):
             shape_param = float(shape_val.item()) if self._is_tensor(shape_val) else float(shape_val)
             scale = float(scale_val.item()) if self._is_tensor(scale_val) else float(scale_val)
 
-        old_state = torch.get_rng_state()
-        try:
-            torch.manual_seed(seed)
-            dist = torch.distributions.Gamma(shape_param, 1.0 / scale)
-            result = dist.sample() if tensor_params else dist.sample(torch.Size(shape_arg))
-            return result.to(device=self.device)
-        finally:
-            torch.set_rng_state(old_state)
+        dist = torch.distributions.Gamma(shape_param, 1.0 / scale)
+        return self._sample_torch_distribution(dist, seed, shape_arg, tensor_params)
 
     def visitBetaDistFunc(self, ctx):
         seed_val = yield ctx.expr(0)
@@ -4156,14 +4156,8 @@ class UnifiedMathVisitor(MathExprVisitor):
             alpha = float(alpha_val.item()) if self._is_tensor(alpha_val) else float(alpha_val)
             beta = float(beta_val.item()) if self._is_tensor(beta_val) else float(beta_val)
 
-        old_state = torch.get_rng_state()
-        try:
-            torch.manual_seed(seed)
-            dist = torch.distributions.Beta(alpha, beta)
-            result = dist.sample() if tensor_params else dist.sample(torch.Size(shape_arg))
-            return result.to(device=self.device)
-        finally:
-            torch.set_rng_state(old_state)
+        dist = torch.distributions.Beta(alpha, beta)
+        return self._sample_torch_distribution(dist, seed, shape_arg, tensor_params)
 
     def visitLaplaceDistFunc(self, ctx):
         seed_val = yield ctx.expr(0)
@@ -4243,14 +4237,8 @@ class UnifiedMathVisitor(MathExprVisitor):
         tensor_params = self._is_tensor(df_val) or self._is_list(df_val)
         df = self._random_parameter_tensor(df_val, shape_arg) if tensor_params else float(df_val.item()) if self._is_tensor(df_val) else float(df_val)
 
-        old_state = torch.get_rng_state()
-        try:
-            torch.manual_seed(seed)
-            dist = torch.distributions.Gamma(df / 2.0, 0.5)
-            result = dist.sample() if tensor_params else dist.sample(torch.Size(shape_arg))
-            return result.to(device=self.device)
-        finally:
-            torch.set_rng_state(old_state)
+        dist = torch.distributions.Gamma(df / 2.0, 0.5)
+        return self._sample_torch_distribution(dist, seed, shape_arg, tensor_params)
 
     def visitStudentTDistFunc(self, ctx):
         seed_val = yield ctx.expr(0)
@@ -4267,15 +4255,8 @@ class UnifiedMathVisitor(MathExprVisitor):
         generator = torch.Generator(device=self.device).manual_seed(seed)
         z = torch.randn(shape_arg, generator=generator, device=self.device)
 
-        old_state = torch.get_rng_state()
-        try:
-            torch.manual_seed(seed + 1)
-            dist = torch.distributions.Gamma(df / 2.0, 0.5)
-            v = dist.sample() if tensor_params else dist.sample(torch.Size(shape_arg))
-            v = v.to(device=self.device)
-        finally:
-            torch.set_rng_state(old_state)
-
+        dist = torch.distributions.Gamma(df / 2.0, 0.5)
+        v = self._sample_torch_distribution(dist, seed + 1, shape_arg, tensor_params)
         return z / torch.sqrt(v / df)
 
     def visitBinomialDistFunc(self, ctx):

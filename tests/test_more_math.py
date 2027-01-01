@@ -22,6 +22,7 @@ _comfy_root = os.path.abspath(os.path.join(_here, "../../.."))
 if _comfy_root not in sys.path:
     sys.path.insert(0, _comfy_root)
 
+import pytest
 import torch
 from more_math.ConditioningMathNode import ConditioningMathNode
 from more_math.LatentMathNode import LatentMathNode
@@ -413,7 +414,7 @@ def test_nested_tensor_support():
     try:
         from comfy.nested_tensor import NestedTensor
     except ImportError:
-        assert False, "Could not import comfy.nested_tensor."
+        pytest.fail("Could not import comfy.nested_tensor.")
 
     node = LatentMathNode()
     t1 = torch.full((1, 4, 32, 32), 1.0)

@@ -260,6 +260,7 @@ def normalize_to_common_shape(*tensors, mode="pad"):
     Normalize multiple tensors to a common shape.
     - mode="pad": Pad with zeros to the max shape.
     - mode="tile": Tile to match (or exceed) dimensions, then truncate excess.
+    Any other mode ("error", "do nothing") returns the inputs unchanged.
     """
     if mode not in ("pad", "tile"):
         return tensors
@@ -317,7 +318,7 @@ def normalize_to_common_shape(*tensors, mode="pad"):
         if torch.is_tensor(t):
             result.append(normalize_one(t, target_shape))
         else:
-            result.append(t.contiguous())
+            result.append(t)
     return tuple(result)
 
 def get_v_variable(v_norm_dict):

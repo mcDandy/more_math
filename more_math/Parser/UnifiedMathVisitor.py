@@ -484,8 +484,6 @@ class UnifiedMathVisitor(MathExprVisitor):
             raise ValueError("Call a function before using it as a tensor")
         if self._is_tensor(val):
             return val.contiguous()
-        if self._is_list(val):
-            return torch.tensor(val, device=self.device)
         return torch.tensor(val, device=self.device)
 
     def _cat_promoted(self, results):

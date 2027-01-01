@@ -866,6 +866,16 @@ def test_resample_curve_closed_closes_the_path():
     assert not torch.allclose(open_path[0], open_path[-1], atol=1e-4)
 
 
+def test_degenerate_closed_curve_ops_handle_single_point_paths():
+    resampled = _visit("resample_curve([[1, 2]], 3, 0, 0, true)", {})
+    assert torch.equal(resampled, torch.tensor([[1.0, 2.0]] * 3))
+
+    points = [[1, 1], [1, 1], [1, 1]]
+    smooth = _visit("polygon_distance(points, [3, 3], 1)", {"points": points})
+    straight = _visit("polygon_distance(points, [3, 3])", {"points": points})
+    assert torch.equal(smooth, straight)
+
+
 def test_interp_extrapolation_extends_the_end_segments():
     values = {"x": torch.tensor([-1.0, 3.0])}
     assert torch.equal(_visit("interp(x, [0, 1], [0, 10])", values), torch.tensor([0.0, 10.0]))

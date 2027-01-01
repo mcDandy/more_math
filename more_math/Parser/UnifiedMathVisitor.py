@@ -7206,6 +7206,8 @@ class UnifiedMathVisitor(MathExprVisitor):
         segment_lengths = torch.linalg.vector_norm(points[1:] - points[:-1], dim=1)
         cumulative_lengths = torch.cat((points.new_zeros((1,)), segment_lengths.cumsum(0)))
         total_length = cumulative_lengths[-1]
+        if total_length == 0:
+            return points[:1].expand(count, -1)
         targets = torch.linspace(0.0, 1.0, steps=count, dtype=points.dtype, device=points.device) * total_length
         upper = torch.searchsorted(cumulative_lengths, targets, right=True).clamp(1, points.shape[0] - 1)
         lower = upper - 1
@@ -7253,6 +7255,8 @@ class UnifiedMathVisitor(MathExprVisitor):
         segments = torch.roll(points, -1, 0) - points if closed else points[1:] - points[:-1]
         lengths = torch.linalg.vector_norm(segments, dim=1)
         keep = lengths > 0 if closed else torch.cat((torch.ones(1, dtype=torch.bool, device=points.device), lengths > 0))
+        if closed and not keep.any():
+            return points[:1]
         points = points[keep]
         if points.shape[0] < 3:
             return points

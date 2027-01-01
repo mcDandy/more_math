@@ -29,6 +29,7 @@ class GuiderMathNode(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_ag_GuiderMathNode",
+            description="Enables math expressions on Guiders (sampler inputs) with autogrow support.",
             category="More math/math",
             display_name="Guider math",
             inputs=[
@@ -61,14 +62,14 @@ class GuiderMathNode(io.ComfyNode):
         )
 
     @classmethod
-    def check_lazy_status(cls, Expression,Expression1, V, F,remember_stack=True,stack=None):
+    def check_lazy_status(cls, Expression,Expression1, V, F,remember_stack=False,stack=None):
         d = checkLazyNew(Expression,V,F,original_input_keys=True)
         b = checkLazyNew(Expression1,V,F,original_input_keys=True)
         return list(d|b)
 
 
     @classmethod
-    def execute(cls, V, F, Expression, Expression1,remember_stack = True, stack=None):
+    def execute(cls, V, F, Expression, Expression1,remember_stack = False, stack=None):
         stack = {} if stack is None else (stack if remember_stack else copy.deepcopy(stack))
         guider = MathGuider(V, F, Expression, Expression1, stack);
         stack = stack if remember_stack else copy.deepcopy(stack)

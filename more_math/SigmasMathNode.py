@@ -19,6 +19,7 @@ class SigmasMathNode(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_ag_SigmasMathNode",
+            description="Enables math expressions on Sigmas with autogrow support.",
             category="More math/math",
             display_name="Sigmas math",
             inputs=[
@@ -45,11 +46,11 @@ class SigmasMathNode(io.ComfyNode):
         )
 
     @classmethod
-    def check_lazy_status(cls, Expression, V, F, length_mismatch="tile",stack=None):
+    def check_lazy_status(cls, Expression, V, F, length_mismatch="error",stack=None):
         return list(checkLazyNew(Expression,V,F,original_input_keys=True))
 
     @classmethod
-    def execute(cls, V, F, Expression, length_mismatch="tile",stack=None):
+    def execute(cls, V, F, Expression, length_mismatch="error",stack=None):
         # I and F are Autogrow.Type which is dict[str, Any]
 
         # Determine reference image for zero-initialization (fallback for a,b,c,d)

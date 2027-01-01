@@ -21,6 +21,7 @@ class MaskMathNode(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_ag_MaskMathNode",
+            description="Enables math expressions on Masks with autogrow support.",
             category="More math/math",
             display_name="Mask math",
             inputs=[
@@ -56,11 +57,11 @@ class MaskMathNode(io.ComfyNode):
         )
 
     @classmethod
-    def check_lazy_status(cls, Expression, V, F, length_mismatch="tile",batching=0,remember_stack=False,stack=None):
+    def check_lazy_status(cls, Expression, V, F, length_mismatch="error",batching=0,remember_stack=False,stack=None):
         return list(checkLazyNew(Expression,V,F,original_input_keys=True))
 
     @classmethod
-    def execute(cls, V, F, Expression, length_mismatch="tile",batching=0,remember_stack=False,stack=None):
+    def execute(cls, V, F, Expression, length_mismatch="error",batching=0,remember_stack=False,stack=None):
         # Identify all present tensors and their keys
         tensor_keys = [k for k, v in V.items() if v is not None]
         if not tensor_keys:

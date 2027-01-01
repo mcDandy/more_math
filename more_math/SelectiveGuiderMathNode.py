@@ -17,6 +17,7 @@ class SelectiveGuiderMathNode(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_ag_SelectiveGuiderMathNode",
+            description="Enables math expressions on activations hooked from inside a Guider's model.",
             category="More math/math",
             display_name="Selective guider math",
             inputs=[

@@ -17,6 +17,7 @@ class CLIPMathNode(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_ag_CLIPMathNode",
+            description="Enables math expressions on CLIP weights with autogrow support.",
             display_name="CLIP Math",
             category="More math/math",
             inputs=[

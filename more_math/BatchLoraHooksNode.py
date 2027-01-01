@@ -89,6 +89,7 @@ class BatchLoraHooksNode(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_LoraBatchRescale",
+            description="Rescales existing bypass LoRA injections on a model/clip pair with an expression.",
             category="More math",
             display_name="Scale LoRA (Batch)",
             inputs=[

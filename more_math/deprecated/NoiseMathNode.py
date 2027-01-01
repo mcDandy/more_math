@@ -42,6 +42,8 @@ class NoiseMathNodeOLD(io.ComfyNode):
         return io.Schema(
             is_deprecated=True,
             node_id="mrmth_NoiseMathNode",
+            category="More math/math",
+            description="Enables math expressions on noise generators.",
             #category="More math",
             display_name="Noise math",
             inputs=[

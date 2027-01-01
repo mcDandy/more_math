@@ -22,6 +22,8 @@ class ConditioningMathNodeOLD(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_ConditioningMathNode",
+            category="More math/math",
+            description="Enables math expressions on Conditioning.",
             display_name="Conditioning math",
             is_deprecated=True,
             inputs=[
@@ -50,13 +52,13 @@ class ConditioningMathNodeOLD(io.ComfyNode):
         )
 
     @classmethod
-    def check_lazy_status(cls, Tensor, pooled_output, a, b=[], c=[], d=[], w=0, x=0, y=0, z=0, length_mismatch="tile"):
+    def check_lazy_status(cls, Tensor, pooled_output, a, b=[], c=[], d=[], w=0, x=0, y=0, z=0, length_mismatch="error"):
         tensor_needs = set(commonLazy(Tensor, a, b, c, d, w, x, y, z))
         pooled_needs = set(commonLazy(pooled_output, a, b, c, d, w, x, y, z))
         return list(tensor_needs.union(pooled_needs))
 
     @classmethod
-    def execute(cls, Tensor, pooled_output, a, b=None, c=None, d=None, w=0.0, x=0.0, y=0.0, z=0.0, length_mismatch="tile"):
+    def execute(cls, Tensor, pooled_output, a, b=None, c=None, d=None, w=0.0, x=0.0, y=0.0, z=0.0, length_mismatch="error"):
         # Default missing conditionings to zero
         a_c, b_c, c_c, d_c = prepare_inputs(a, b, c, d)
 

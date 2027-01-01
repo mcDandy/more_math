@@ -22,6 +22,9 @@ class AudioMathNodeOLD(io.ComfyNode):
         return io.Schema(
             is_deprecated=True,
             node_id="mrmth_AudioMathNode",
+            display_name="Audio math",
+            category="More math/math",
+            description="Enables math expressions on Audio.",
             inputs=[
                 io.Audio.Input(id="a"),
                 io.Audio.Input(id="b", optional=True, lazy=True),
@@ -45,11 +48,11 @@ class AudioMathNodeOLD(io.ComfyNode):
         )
 
     @classmethod
-    def check_lazy_status(cls, Audio, a, b=[], c=[], d=[], w=0, x=0, y=0, z=0, length_mismatch="tile"):
+    def check_lazy_status(cls, Audio, a, b=[], c=[], d=[], w=0, x=0, y=0, z=0, length_mismatch="error"):
         return commonLazy(Audio, a, b, c, d, w, x, y, z)
 
     @classmethod
-    def execute(cls, Audio, a, b=None, c=None, d=None, w=0.0, x=0.0, y=0.0, z=0.0, length_mismatch="tile") -> io.NodeOutput:
+    def execute(cls, Audio, a, b=None, c=None, d=None, w=0.0, x=0.0, y=0.0, z=0.0, length_mismatch="error") -> io.NodeOutput:
         a, b, c, d = prepare_inputs(a, b, c, d)
 
         av = a["waveform"]

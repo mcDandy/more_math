@@ -202,6 +202,7 @@ class CurveMathNode(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_CurveMathNode",
+            description="Enables math expressions on Curves, over control-point arrays or over the curves as functions.",
             display_name="Curve math",
             category="More math/math",
             inputs=[

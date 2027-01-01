@@ -22,6 +22,7 @@ class LoraMathNode(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_ag_LoraMathNode",
+            description="Enables math expressions on raw LoRA weight tensors.",
             display_name="Lora Math",
             category="More math/math",
             inputs=[

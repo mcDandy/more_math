@@ -33,6 +33,7 @@ class LatentMathNode(io.ComfyNode):
         """ """
         return io.Schema(
             node_id="mrmth_ag_LatentMathNode",
+            description="Enables math expressions on Latents with autogrow support.",
             display_name="Latent math",
             category="More math/math",
             inputs=[
@@ -77,11 +78,11 @@ class LatentMathNode(io.ComfyNode):
     tooltip = cleandoc(__doc__)
 
     @classmethod
-    def check_lazy_status(cls, Expression, V, F,batching, length_mismatch="tile",remember_stack=False,use_compute_device=True,stack=None):
+    def check_lazy_status(cls, Expression, V, F,batching, length_mismatch="error",remember_stack=False,use_compute_device=True,stack=None):
         return list(checkLazyNew(Expression,V,F,original_input_keys=True))
 
     @classmethod
-    def execute(cls, V, F, Expression,batching, length_mismatch="tile",remember_stack=False,use_compute_device=True,stack=None) -> io.NodeOutput:
+    def execute(cls, V, F, Expression,batching, length_mismatch="error",remember_stack=False,use_compute_device=True,stack=None) -> io.NodeOutput:
         # Determine reference latent
         ref_latent = None
         for lat in V.values():

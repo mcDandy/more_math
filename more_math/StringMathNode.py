@@ -25,6 +25,7 @@ class StringMathNode(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_ag_StringMathNode",
+            description="Enables math expressions on String values with autogrow support.",
             category="More math/math",
             display_name="String math",
             inputs=[

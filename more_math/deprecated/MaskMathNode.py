@@ -22,6 +22,8 @@ class MaskMathNodeOLD(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_MaskMathNode",
+            category="More math/math",
+            description="Enables math expressions on Masks.",
             display_name="Mask math",
             is_deprecated=True,
             inputs=[
@@ -47,11 +49,11 @@ class MaskMathNodeOLD(io.ComfyNode):
         )
 
     @classmethod
-    def check_lazy_status(cls, Mask, a, b=[], c=[], d=[], w=0, x=0, y=0, z=0, length_mismatch="tile"):
+    def check_lazy_status(cls, Mask, a, b=[], c=[], d=[], w=0, x=0, y=0, z=0, length_mismatch="error"):
         return commonLazy(Mask, a, b, c, d, w, x, y, z)
 
     @classmethod
-    def execute(cls, Mask, a, b=None, c=None, d=None, w=0.0, x=0.0, y=0.0, z=0.0, length_mismatch="tile"):
+    def execute(cls, Mask, a, b=None, c=None, d=None, w=0.0, x=0.0, y=0.0, z=0.0, length_mismatch="error"):
         a, b, c, d = prepare_inputs(a, b, c, d)
 
         if(length_mismatch == "error"):

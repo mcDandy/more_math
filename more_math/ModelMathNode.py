@@ -17,6 +17,7 @@ class ModelMathNode(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_ag_ModelMathNode",
+            description="Enables math expressions on model weights with autogrow support.",
             display_name="Model Math",
             category="More math/math",
             inputs=[

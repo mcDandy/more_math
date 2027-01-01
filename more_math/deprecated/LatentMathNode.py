@@ -37,6 +37,8 @@ class LatentMathNodeOLD(io.ComfyNode):
         """ """
         return io.Schema(
             node_id="mrmth_LatentMathNode",
+            category="More math/math",
+            description="Enables math expressions on Latents.",
             display_name="Latent math",
             is_deprecated=True,
             inputs=[
@@ -64,11 +66,11 @@ class LatentMathNodeOLD(io.ComfyNode):
     tooltip = cleandoc(__doc__)
 
     @classmethod
-    def check_lazy_status(cls, Latent, a, b=[], c=[], d=[], w=0, x=0, y=0, z=0, length_mismatch="tile"):
+    def check_lazy_status(cls, Latent, a, b=[], c=[], d=[], w=0, x=0, y=0, z=0, length_mismatch="error"):
         return commonLazy(Latent, a, b, c, d, w, x, y, z)
 
     @classmethod
-    def execute(cls, Latent, a, b=None, c=None, d=None, w=0.0, x=0.0, y=0.0, z=0.0, length_mismatch="tile") -> io.NodeOutput:
+    def execute(cls, Latent, a, b=None, c=None, d=None, w=0.0, x=0.0, y=0.0, z=0.0, length_mismatch="error") -> io.NodeOutput:
         # Identify if any input is a NestedTensor and track original sizes for restoration
         stacked = False
         orig_split_sizes = None

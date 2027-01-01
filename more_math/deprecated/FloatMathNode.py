@@ -27,6 +27,8 @@ class FloatMathNodeOLD(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_FloatMathNode",
+            category="More math/math",
+            description="Enables math expressions on Float values.",
             is_deprecated=True,
             display_name="Float math",
             inputs=[
@@ -48,7 +50,7 @@ class FloatMathNodeOLD(io.ComfyNode):
     tooltip = cleandoc(__doc__)
 
     @classmethod
-    def check_lazy_status(cls, FloatFunc, a, b=[], c=[], d=[], w=0, x=0, y=0, z=0,):
+    def check_lazy_status(cls, FloatFunc, a, b=0.0, c=0.0, d=0.0, w=0, x=0, y=0, z=0,):
         return commonLazy(FloatFunc, a, b, c, d, w, x, y, z)
 
     @classmethod

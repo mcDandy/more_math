@@ -13,6 +13,7 @@ class SpectrogramToAudio(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_ImageSpectrogramToAudio",
+            description="Converts an Image spectrogram back into Audio.",
             category="More math/converters",
             display_name="Spectrogram -> Audio",
             inputs=[

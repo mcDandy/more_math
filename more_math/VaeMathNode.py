@@ -15,6 +15,7 @@ class VAEMathNode(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_ag_VAEMathNode",
+            description="Enables math expressions on VAE weights with autogrow support.",
             display_name="VAE Math",
             category="More math/math",
             inputs=[

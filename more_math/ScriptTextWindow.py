@@ -10,6 +10,7 @@ class ScriptTextInput(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_ScriptInput",
+            description="Edits a multi-line math expression in a script window and outputs the parsed tree.",
             category="More math",
             display_name="Script input",
             inputs=[

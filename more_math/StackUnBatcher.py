@@ -9,6 +9,7 @@ class StackUnBatcher(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_StackUnBatcher",
+            description="Outputs the stack left by a node running on batched values so non-batched nodes can use it.",
             category="More math",
             display_name="Stack UnBatcher",
             is_input_list=True,

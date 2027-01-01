@@ -21,6 +21,7 @@ class ConditioningMathNode(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_ag_ConditioningMathNode",
+            description="Enables math expressions on Conditioning with autogrow support.",
             category="More math/math",
             display_name="Conditioning math",
             inputs=[
@@ -67,14 +68,14 @@ class ConditioningMathNode(io.ComfyNode):
         )
 
     @classmethod
-    def check_lazy_status(cls, Expression,Expression_pi, V, F, length_mismatch="tile", batching=0,remember_stack=False,use_compute_device=True, stack=None):
+    def check_lazy_status(cls, Expression,Expression_pi, V, F, length_mismatch="error", batching=0,remember_stack=False,use_compute_device=True, stack=None):
         d = checkLazyNew(Expression,V,F,original_input_keys=True)
         b = checkLazyNew(Expression_pi,V,F,original_input_keys=True)
         return list(d|b)
 
 
     @classmethod
-    def execute(cls, V, F, Expression, Expression_pi, length_mismatch="tile", batching=0,remember_stack=False,use_compute_device=True, stack=None):
+    def execute(cls, V, F, Expression, Expression_pi, length_mismatch="error", batching=0,remember_stack=False,use_compute_device=True, stack=None):
         # Identify all present conditioning inputs
         tensor_keys = [k for k, v in V.items() if v is not None and isinstance(v, list) and len(v) > 0]
         if not tensor_keys:

@@ -13,6 +13,8 @@ class CLIPMathNodeOLD(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_CLIPMathNode",
+            category="More math/math",
+            description="Enables math expressions on CLIP weights.",
             display_name="CLIP Math",
             is_deprecated=True,
             inputs=[
@@ -40,11 +42,11 @@ class CLIPMathNodeOLD(io.ComfyNode):
     tooltip = cleandoc(__doc__)
 
     @classmethod
-    def check_lazy_status(cls, Model, a, b=[], c=[], d=[], w=0, x=0, y=0, z=0, length_mismatch="tile"):
+    def check_lazy_status(cls, Model, a, b=[], c=[], d=[], w=0, x=0, y=0, z=0, length_mismatch="error"):
         return commonLazy(Model, a, b, c, d, w, x, y, z)
 
     @classmethod
-    def execute(cls, Model, a, b=None, c=None, d=None, w=0.0, x=0.0, y=0.0, z=0.0, length_mismatch="tile") -> io.NodeOutput:
+    def execute(cls, Model, a, b=None, c=None, d=None, w=0.0, x=0.0, y=0.0, z=0.0, length_mismatch="error") -> io.NodeOutput:
         patcher_a = a.patcher
         patcher_b = b.patcher if b else None
         patcher_c = c.patcher if c else None

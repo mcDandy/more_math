@@ -49,6 +49,7 @@ class IntToFloatNode(io.ComfyNode):
         """ """
         return io.Schema(
             node_id="mrmth_IntToFloat",
+            description="Converts an Int into a Float.",
             display_name="Int -> Float",
             category="More math/converters",
             inputs=[
@@ -74,6 +75,7 @@ class FloatToIntNode(io.ComfyNode):
         """ """
         return io.Schema(
             node_id="mrmth_FloatToInt",
+            description="Converts a Float into an Int.",
             category="More math/converters",
             display_name="Float -> Int",
             inputs=[
@@ -98,6 +100,7 @@ class BoolToIntNode(io.ComfyNode):
         """ """
         return io.Schema(
             node_id="mrmth_BoolToInt",
+            description="Converts a Bool into an Int.",
             display_name="Bool -> Int",
             category="More math/converters",
             inputs=[
@@ -123,6 +126,7 @@ class IntToBoolNode(io.ComfyNode):
         """ """
         return io.Schema(
             node_id="mrmth_IntToBool",
+            description="Converts an Int into a Bool.",
             category="More math/converters",
             display_name="Int -> bool",
             inputs=[

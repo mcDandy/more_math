@@ -31,6 +31,7 @@ class BatchLoraNode(io.ComfyNode):
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="mrmth_BatchLoraNode",
+            description="Applies every LoRA in a folder to a model/clip pair, producing one output pair per LoRA.",
             category="More math",
             display_name="Batch LoRa apply",
             inputs=[

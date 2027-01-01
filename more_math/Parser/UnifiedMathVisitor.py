@@ -1,4 +1,4 @@
-﻿import bisect
+import bisect
 import difflib
 import functools
 import json

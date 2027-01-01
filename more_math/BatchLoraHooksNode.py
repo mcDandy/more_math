@@ -121,7 +121,7 @@ class BatchLoraHooksNode(io.ComfyNode):
         scaled_models = []
         scaled_clips = []
         if len(weights0) != len(weights1):
-            raise ValueError("model_strength and clip_strength must have the same number of elements. Model: {}, Clip: {}".format(len(weights0), len(weights1)))
+            raise ValueError(f"model_strength and clip_strength must have the same number of elements. Model: {len(weights0)}, Clip: {len(weights1)}")
         for w0,w1 in zip(weights0, weights1):
             scaled_model = model.clone()
             scaled_clip = clip.clone()

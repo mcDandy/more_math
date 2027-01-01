@@ -113,7 +113,7 @@ class NoiseExecutor:
         d_val = self.d.generate_noise(input_latent) if self.d is not None else make_zero_like(samples)
 
         # nested case: merge subtensors, evaluate once, split back
-        if hasattr(samples, "is_nested") and getattr(samples, "is_nested"):
+        if getattr(samples, "is_nested", False):
             sample_list = samples.unbind()
             sizes = [t.shape[0] for t in sample_list]
             merged_samples = torch.cat(sample_list, dim=0)
@@ -121,7 +121,7 @@ class NoiseExecutor:
             def merge_to_tensor(val, ref):
                 if val is None:
                     return make_zero_like(ref)
-                if hasattr(val, "is_nested") and getattr(val, "is_nested"):
+                if getattr(val, "is_nested", False):
                     lst = val.unbind()
                     return torch.cat(lst, dim=0)
                 if isinstance(val, (list, tuple)):
@@ -204,7 +204,7 @@ class NoiseExecutor:
         result_tensor = visitor.visit(tree)
         merged_result = as_tensor(result_tensor, variables["a"].shape)
 
-        if hasattr(samples, "is_nested") and getattr(samples, "is_nested"):
+        if getattr(samples, "is_nested", False):
             split_results = list(merged_result.split(sizes, dim=0))
             return _nested_tensor_module.NestedTensor(split_results)
 

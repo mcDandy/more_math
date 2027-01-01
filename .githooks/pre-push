@@ -13,8 +13,8 @@ if command -v ruff >/dev/null 2>&1; then
 elif python -m ruff --version >/dev/null 2>&1; then
     ruff_cmd="python -m ruff"
 else
-    echo "pre-push: ruff not found on PATH, skipping lint"
-    exit 0
+    echo "pre-push: ruff not found, install it or push with --no-verify" >&2
+    exit 1
 fi
 
 # Comparing the diff against HEAD tells us whether ruff edited anything, even in

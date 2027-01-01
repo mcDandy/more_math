@@ -30,7 +30,7 @@ _CONSTANT_TOKENS = {
 }
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _folded_context_type(context_type):
     return type(
         f"Folded{context_type.__name__}",

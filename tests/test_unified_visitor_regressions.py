@@ -1023,6 +1023,14 @@ def test_procedural_noise_stays_in_unit_range(expression):
     assert result.min() >= 0.0 and result.max() <= 1.0
 
 
+@pytest.mark.parametrize("octaves", (0, -1))
+def test_plasma_nonpositive_octaves_stays_finite(octaves):
+    result = _visit(f"plasma(1, 8, {octaves}, 0, [8])", {})
+
+    assert torch.isfinite(result).all()
+    assert result.min() >= 0.0 and result.max() <= 1.0
+
+
 def test_perlin_uses_full_unit_range():
     result = _visit("perlin(1, 8, 1, 0, [4096])", {})
 

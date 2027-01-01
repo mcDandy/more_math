@@ -184,6 +184,7 @@ class NoiseUtils:
         N-dimensional Plasma/Turbulence noise in [0, 1].
         Uses Perlin octaves with automatic octave limiting to reduce aliasing.
         """
+        octaves = max(1, int(octaves))
         result = torch.zeros_like(coords_input[0])
         amplitude = 1.0
         frequency = 1.0

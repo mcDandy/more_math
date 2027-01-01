@@ -641,6 +641,11 @@ def test_curve_generator_uses_gradient_projection_and_optional_curve():
     assert torch.equal(result, torch.tensor([[0.0], [0.5], [1.0]]))
 
 
+def test_curve_generator_zero_samples_preserve_default_point_dimension():
+    result = _visit("curve(0, [0], [2])", {})
+    assert result.shape == (0, 1)
+
+
 def test_curve_generator_rotates_sample_space_before_projection():
     result = _visit("curve(3, [0, 0], [2, 0], (t) -> [t], [1.5707963267948966])", {})
     assert torch.equal(result, torch.tensor([[0.5], [0.5], [0.5]]))

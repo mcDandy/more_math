@@ -6898,7 +6898,7 @@ class UnifiedMathVisitor(MathExprVisitor):
             points.append(point_tensor)
 
         if not points:
-            return torch.empty((0, 0), dtype=torch.float32, device=self.device)
+            return torch.empty((0, 1 if curve is None else 0), dtype=torch.float32, device=self.device)
         if closed:
             points.append(points[0])
         return torch.stack(points)

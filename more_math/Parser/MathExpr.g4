@@ -1519,8 +1519,8 @@ func3:
 		  - shape: output sample shape
 		  - start: spatial start point, one coordinate per shape dimension
 		  - end: spatial end point, one coordinate per shape dimension
-		  - generator: optional one-argument lambda called once with the full curve output (or normalized, rotated positions if curve is omitted), returning a scalar tensor shaped like shape with one value per sample
-		  - curve: optional one-argument lambda receiving the full shape-sized position batch as component fields or a tensor with a trailing coordinate dimension and returning new positions in the same form
+		  - generator: optional one-argument lambda called once with the curve output (or the scalar normalized sample field if curve is omitted), returning one value per sample
+		  - curve: optional one-argument lambda called once with the full scalar normalized sample field; its output is passed to generator
 		  - rotation: optional list of plane-rotation angles in radians, applied after normalization; omitted angles are zero
 		  - lambdas run in curve-then-generator order and pass their input through when omitted
 		  */
@@ -1530,7 +1530,7 @@ func3:
 		  - count: nonnegative number of samples along the first sample-space axis; axis 0 of the result is the sample index
 		  - start: spatial coordinate list defining the input-space origin; one coordinate per sample-space dimension
 		  - end: spatial coordinate list defining the input-space endpoint; one coordinate per sample-space dimension, normalized to (1, 0, ..., 0)
-		  - curve_lambda: optional one-argument lambda receiving each normalized, rotated position as a coordinate list or one-dimensional tensor and returning a point as a numeric list or one-dimensional tensor; omitted lambda passes the position through
+		  - curve_lambda: optional one-argument lambda called once per sample with its scalar normalized position and returning a point as a numeric list or one-dimensional tensor; omitted lambda uses the scalar as a one-coordinate point
 		  - rotation: optional list of plane-rotation angles in radians, applied after normalization; uses gradient's plane ordering and defaults omitted angles to zero
 		  - start is normalized to (0, ..., 0); returned point coordinates are not restricted to grid indices
 		  - closed: truthy to repeat the first point as the last one so the samples form a closed loop (default: false)

@@ -532,6 +532,12 @@ ___
    - `Fcnt` or `F_count`: number of float inputs
    - `Vcnt` or `V_count`: number of value inputs
    - `depth`: Current recursion depth (0 at top level)
+ - **metadata for structured types**:
+   - `V{N}_metadata` - the complete mapping of the input. It exists for LATENT (the latent dictionary), CONDITIONING (the first segment's dictionary), AUDIO (the audio dictionary) and VIDEO (the video components). It is always the mapping itself, so a field that is itself named `metadata` is read as `V0_metadata["metadata"]`.
+   - `V{N}_{field}` - named fields with valid variable-name keys. Field names are exact and case-sensitive; an unknown field raises `Variable 'V0_field' not found`.
+   - Fields belong to the input they were read from, so `V0` and `V1` can have completely different sets of them. `V1_field` works only when the second input has that field, even if the first one has it.
+   - Mappings can also be indexed directly in any expression: `V0_metadata["field"]["nested"]`, and `keys()` works inside expressions, for example `length(keys(V0_metadata))`.
+   - The other types have no mapping and therefore no `V{N}_metadata`: IMAGE, MASK, SIGMAS, STRING, FLOAT, NOISE, GUIDER, CURVE, and opaque objects such as MODEL, CLIP, VAE and LORA.
  - **common inputs** (legacy):
    - `a`, `b`, `c`, `d`
  - **Extra floats** (legacy):
@@ -551,7 +557,19 @@ ___
    - `T` or `batch_count` - number of batches
    - `N` or `channel_count` - channel count
  - **LATENT**
-   - `V{N}_{M}` - In case of nested tensors, takes the M-th tensor from N-th input. For example, `V0_1` is the second tensor from the first input.
+   - `V{N}` - latent samples, unchanged from the existing variable.
+   - `V{N}_samples` - explicit name for the samples field.
+   - `V{N}_noise_mask` - noise mask, when present.
+   - `V{N}_batch_index` - batch indices, when present.
+   - `V{N}_{M}` - for nested tensors, the M-th tensor from the N-th input; for example, `V0_1` is the second tensor from the first input.
+   - `V{N}_metadata` - the complete latent dictionary.
+   - `V{N}_{field}` - any field with a valid variable-name key in the latent input. Field names are exact and case-sensitive. These references are read-only; the expression result still replaces `samples`.
+ - **CONDITIONING**
+   - `V{N}` - conditioning tensor in the tensor expression. In the pooled-output expression, it retains its existing meaning as the pooled output.
+   - `V{N}_tensor` - the conditioning tensor by name; available by name in either expression.
+   - `V{N}_pooled_output` - pooled output, when present; available by name in either expression. An input without a pooled output has no `V{N}_pooled_output`, and when no input has one the pooled-output expression is not evaluated and the result's `pooled_output` is `0`.
+   - `V{N}_metadata` - the conditioning metadata dictionary for the first segment. `length(keys(V0_metadata))` counts the fields supplied by the connected workflow, such as `pooled_output` or `attention_mask`.
+   - `V{N}_{field}` - any field with a valid variable-name key in the conditioning metadata dictionary. These references are read-only; the node's existing expressions still write the conditioning tensor and pooled output.
  - **MODEL, VAE, CLIP**:
    - `V{N}_d` - difference against the original input (for example applied lora)
    - `K` or `key` - name of current layer. For example, `proj_out.bias`, `diffusion_model.blocks.5.attn.out_proj.weight` or `txtfusion.layerwise_blocks.0.prenorm.scale`.
@@ -569,13 +587,24 @@ ___
    - `C` or `channel` - audio channel
    - `S` or `sample` - current sample
    - `T` or `sample_count` - audio length in samples
-   - `R` or `sample_rate` - sample rate
+   - `R` or `sample_rate` - sample rate of the first input
+   - `V{N}sr` - sample rate of the N-th input
+   - `V{N}_waveform` - the waveform the current expression uses, the same tensor as `V{N}`.
+   - `V{N}_sample_rate` - sample rate of the N-th input, same value as `V{N}sr`.
+   - `V{N}_metadata` - the complete audio dictionary.
+   - `V{N}_{field}` - any other field of that input's audio dictionary. The result is always returned as `{"waveform": ..., "sample_rate": ...}`, so extra fields are read-only.
 
  - **VIDEO**
    - refer to `IMAGE and LATENT` for the visual part
    - `batch` means `frame`
    - `batch_count` means `frame_count`
    - refer to `AUDIO` for sound part
+   - `V{N}_images` - the frames the visual expression uses, the same tensor as `V{N}`.
+   - `V{N}_audio` - in the visual expression, the audio of the N-th input as a `{"waveform", "sample_rate"}` dictionary. In the sound expression, the waveform that expression uses, the same tensor as `V{N}`.
+   - `V{N}sr` - sample rate of the N-th input's audio
+   - `V{N}_frame_rate` - frame rate of the N-th input as a number, even when the source stores it as a fraction
+   - `V{N}_metadata` - the video components as a mapping, available in both expressions. The video's own metadata dictionary is `V{N}_metadata["metadata"]`.
+   - `V{N}_{field}` - any other component field, for example `V0_alpha`. Only the frames and the audio are replaced by the results; `frame_rate` and `metadata` are passed through unchanged, and the audio sample rate comes from the first input.
  - **NOISE**
    - refer to `IMAGE and LATENT` for most variables
    - `I` or `input_latent` - latent used as input to generate noise

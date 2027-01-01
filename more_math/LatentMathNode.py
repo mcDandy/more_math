@@ -10,6 +10,7 @@ from .helper_functions import (
     set_v_variables,
     set_f_variables,
     checkLazyNew,
+    get_field_variables,
     get_tensor_device,
     move_to_device,
 )
@@ -132,6 +133,13 @@ class LatentMathNode(io.ComfyNode):
                     continue
                 V_norm_samples[key] = next(norm_iter)
 
+        field_variables = {}
+        for key, latent in working_V.items():
+            if latent is not None:
+                field_variables.update(get_field_variables(key, latent))
+                field_variables[f"{key}_metadata"] = latent
+        field_variables.update({f"{key}_samples": V_norm_samples[key] for key in tensor_keys})
+
         # Add nested component variables to the list of available inputs for variable binding
         tensor_keys.extend([c for components in nested_component_keys.values() for c in components])
 
@@ -212,8 +220,9 @@ class LatentMathNode(io.ComfyNode):
             F_idx = getIndexTensorAlongDim(ae, time_dim)
             variables.update({"frame_idx": F_idx, "frame": F_idx, "frame_count": frame_count})
 
-        # Add all dynamic inputs
+        # Add all dynamic inputs and their named fields
         variables.update(V_norm_samples)
+        variables.update(field_variables)
 
         set_v_variables(variables, V_norm_samples)
         set_f_variables(variables, F)

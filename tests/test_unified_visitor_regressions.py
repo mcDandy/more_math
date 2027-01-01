@@ -1135,6 +1135,15 @@ def test_lazy_check_accepts_empty_autogrow_group():
     ) == {"V.V0"}
 
 
+def test_lazy_check_maps_named_fields_to_their_input():
+    assert checkLazyNew(
+        "V0_noise_mask",
+        {"V0": (None, "V.V0")},
+        {},
+        original_input_keys=True,
+    ) == {"V.V0"}
+
+
 def test_unconnected_stack_is_not_shared_between_runs():
     FloatMathNode.execute("stack_push(0, 1)", {"V0": 0.0}, remember_stack=True)
     _, stack = FloatMathNode.execute("stack_push(0, 1)", {"V0": 0.0}, remember_stack=True)

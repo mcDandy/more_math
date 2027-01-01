@@ -10,6 +10,7 @@ from .helper_functions import (
     checkLazyNew,
     get_tensor_device,
     move_to_device,
+    get_metadata_variables,
 )
 from .Parser.UnifiedMathVisitor import UnifiedMathVisitor
 from comfy_api.latest import io
@@ -135,6 +136,11 @@ class AudioMathNode(io.ComfyNode):
             "sample_rate": sample_rate,
             "batch_count": float(a_w.shape[0]),
         } | generate_dim_variables(a_w) | V_norm_waveforms | sample_rates
+
+        # Field names follow the current expression: V0_waveform is the normalized waveform.
+        for key in tensor_keys:
+            variables.update(get_metadata_variables(key, working_V[key]))
+            variables[f"{key}_waveform"] = V_norm_waveforms[key]
 
         set_v_variables(variables, V_norm_waveforms)
         set_f_variables(variables, F)

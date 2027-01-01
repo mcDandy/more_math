@@ -379,6 +379,29 @@ def set_f_variables(variables, f_dict):
         variables["Fcnt"] = float(f_cnt)
         variables["F_count"] = float(f_cnt)
 
+def get_field_variables(input_name, fields):
+    """Expose mapping fields with valid variable names as inputName_field variables."""
+    if not re.fullmatch(r"V[0-9]+", input_name) or not isinstance(fields, dict):
+        return {}
+
+    return {
+        f"{input_name}_{name}": value
+        for name, value in fields.items()
+        if isinstance(name, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name)
+    }
+
+
+def get_metadata_variables(input_name, metadata):
+    """Expose `input_name_metadata` plus an `input_name_field` variable for each metadata field.
+
+    `input_name_metadata` is the whole mapping, even when the input has a field named
+    `metadata`; that field stays reachable as `input_name_metadata["metadata"]`.
+    """
+    if not re.fullmatch(r"V[0-9]+", input_name) or not isinstance(metadata, dict):
+        return {}
+
+    return get_field_variables(input_name, metadata) | {f"{input_name}_metadata": metadata}
+
 def first_input(V, kind):
     """Return the first provided input, raising the node's usual error when none is connected."""
     for value in V.values():
@@ -488,14 +511,15 @@ def checkLazyNew(Expression, V, F, original_input_keys=False):
             needed.update(group_inputs(F).keys())
         # Handle NestedTensor component variables like V1_0 or F2_3 by mapping back to V1/F2
         comp_match = re.fullmatch(r"([VF]\d+)_(\d+)", norm)
+        field_match = re.fullmatch(r"([VF]\d+)_([A-Za-z_][A-Za-z0-9_]*)", norm)
         if comp_match:
             needed.add(comp_match.group(1))
         elif re.fullmatch(r"[VF][0-9]+", norm):
             needed.add(norm)
+        elif field_match:
+            needed.add(field_match.group(1))
         elif norm.endswith("_d"):
-            # Delta references like V0_d or the aliased a_d still require
-            # their underlying model, even when the bare name is never
-            # referenced elsewhere in the expression.
+            # Delta references through legacy aliases still require their underlying input.
             delta_base = LEGACY_ALIASES.get(norm[:-2], norm[:-2])
             if re.fullmatch(r"[VF][0-9]+", delta_base):
                 needed.add(delta_base)

@@ -31,6 +31,60 @@ def test_conditioning_token_mismatch_padding():
 
     assert torch.allclose(res_dict, torch.full((1, 1024), 2.0))
 
+def test_conditioning_node_reads_named_fields():
+    tensor = torch.ones((1, 2, 3))
+    attention_mask = torch.full((1, 2, 3), 2.0)
+    pooled_output = torch.full((1, 3), 4.0)
+    conditioning = [(tensor, {"attention_mask": attention_mask, "pooled_output": pooled_output, "scale": 2.0})]
+
+    result_list, _ = ConditioningMathNode.execute(
+        V={"V0": conditioning},
+        F={},
+        Expression="V0 + V0_attention_mask * V0_metadata[\"scale\"]",
+        Expression_pi="V0_pooled_output + 1",
+        use_compute_device=False,
+    )
+
+    result_tensor, result_metadata = result_list[0][0]
+    assert torch.equal(result_tensor, tensor + attention_mask * 2.0)
+    assert torch.equal(result_metadata["pooled_output"], pooled_output + 1)
+    assert torch.equal(result_metadata["attention_mask"], attention_mask)
+
+def test_conditioning_tensor_is_named_in_pooled_output_expression():
+    conditioning = [(torch.ones((1, 2, 3)), {"pooled_output": torch.full((1, 3), 4.0), "scale": 2.0})]
+    # The second input has no pooled output, so it is only reachable as V1_tensor.
+    other = [(torch.full((1, 2, 3), 3.0), {"scale": 3.0})]
+
+    result_list, _ = ConditioningMathNode.execute(
+        V={"V0": conditioning, "V1": other},
+        F={},
+        Expression="V0_tensor * V1_scale",
+        Expression_pi="V0_pooled_output + V1_tensor / V0_scale",
+        use_compute_device=False,
+    )
+
+    result_tensor, result_metadata = result_list[0][0]
+    assert torch.equal(result_tensor, torch.full((1, 2, 3), 3.0))
+    assert torch.equal(result_metadata["pooled_output"], torch.full((1, 2, 3), 5.5))
+
+def test_conditioning_pooled_output_defaults_to_zero():
+    conditioning = [(torch.ones((1, 2, 3)), {"scale": 2.0})]
+
+    result_list, _ = ConditioningMathNode.execute(
+        V={"V0": conditioning},
+        F={},
+        Expression="V0_tensor",
+        Expression_pi="V0_metadata[\"scale\"]",
+        use_compute_device=False,
+    )
+
+    result_tensor, result_metadata = result_list[0][0]
+    assert torch.equal(result_tensor, torch.ones((1, 2, 3)))
+    assert torch.equal(result_metadata["pooled_output"], torch.zeros([1]))
+
 if __name__ == "__main__":
     test_conditioning_token_mismatch_padding()
+    test_conditioning_node_reads_named_fields()
+    test_conditioning_tensor_is_named_in_pooled_output_expression()
+    test_conditioning_pooled_output_defaults_to_zero()
     print("Test passed!")

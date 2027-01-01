@@ -1,5 +1,5 @@
 import torch
-from .helper_functions import checkLazyNew, generate_dim_variables, parse_expr, getIndexTensorAlongDim, as_tensor, normalize_to_common_shape, make_zero_like, set_v_variables, set_f_variables, get_tensor_device, move_to_device
+from .helper_functions import checkLazyNew, generate_dim_variables, parse_expr, getIndexTensorAlongDim, as_tensor, normalize_to_common_shape, make_zero_like, set_v_variables, set_f_variables, get_field_variables, get_tensor_device, move_to_device
 from .Parser.UnifiedMathVisitor import UnifiedMathVisitor
 from comfy_api.latest import io
 import comfy
@@ -129,6 +129,15 @@ class ConditioningMathNode(io.ComfyNode):
              V_norm_pooled = {}
              ref_pooled = torch.tensor([])
 
+        field_variables = {}
+        for key in needed_tensor_keys:
+            metadata = working_V[key][0][1]
+            field_variables.update(get_field_variables(key, metadata))
+            field_variables[f"{key}_metadata"] = metadata
+        field_variables.update({f"{key}_pooled_output": value for key, value in V_norm_pooled.items()})
+        # Keeps the conditioning tensor reachable by name in the pooled output expression, where V{N} is the pooled output.
+        field_variables.update({f"{key}_tensor": value for key, value in V_norm_tensors.items()})
+
         # Setup legacy variables a, b, c, d (Main Tensor)
         a = V_norm_tensors.get("V0", make_zero_like(ref_tensor))
         b = V_norm_tensors.get("V1", make_zero_like(a))
@@ -147,7 +156,7 @@ class ConditioningMathNode(io.ComfyNode):
             "batch": getIndexTensorAlongDim(a, 0),
             "T": a.shape[0],
             "batch_count": a.shape[0],
-        } | generate_dim_variables(a) | V_norm_tensors
+        } | generate_dim_variables(a) | V_norm_tensors | field_variables
 
         set_v_variables(variables, V_norm_tensors)
         set_f_variables(variables, F)
@@ -181,7 +190,7 @@ class ConditioningMathNode(io.ComfyNode):
             "batch": getIndexTensorAlongDim(a_p, 0) if a_p.numel() > 0 else torch.tensor([]),
             "T": a_p.shape[0] if a_p.numel() > 0 else 0,
             "batch_count": a_p.shape[0] if a_p.numel() > 0 else 0,
-        } | generate_dim_variables(a_p) | V_norm_pooled
+        } | generate_dim_variables(a_p) | V_norm_pooled | field_variables
 
         set_v_variables(variables_pi, V_norm_pooled)
         set_f_variables(variables_pi, F)

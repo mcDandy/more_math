@@ -1,9 +1,10 @@
-from .helper_functions import generate_dim_variables, parse_expr, getIndexTensorAlongDim, as_tensor, normalize_to_common_shape, make_zero_like, get_v_variable, set_f_variables, checkLazyNew, LazyVariableDict, get_tensor_device, move_to_device
+from .helper_functions import generate_dim_variables, parse_expr, getIndexTensorAlongDim, as_tensor, normalize_to_common_shape, make_zero_like, get_v_variable, set_f_variables, checkLazyNew, LazyVariableDict, get_tensor_device, move_to_device, get_metadata_variables
 from .Parser.UnifiedMathVisitor import UnifiedMathVisitor
 from comfy_api.latest import io, InputImpl, Types
 from .Stack import MrmthStack
 from .ParseTree import MrmthParseTree
 import copy
+import dataclasses
 import comfy
 
 
@@ -36,6 +37,18 @@ def _get_video_sample_rate(video):
     if audio is not None:
         return getattr(audio, "sample_rate", 44100)
     return 44100
+
+
+def _get_video_metadata(video):
+    # Loaded videos report frame_rate as a Fraction, which the expression math cannot use.
+    components = _get_video_components(video)
+    if dataclasses.is_dataclass(components):
+        fields = {field.name: getattr(components, field.name) for field in dataclasses.fields(components)}
+    else:
+        fields = dict(components)
+    if fields.get("frame_rate") is not None:
+        fields["frame_rate"] = float(fields["frame_rate"])
+    return fields
 
 
 def _build_video_output(images, waveform, sample_rate, source_video):
@@ -168,6 +181,9 @@ class VideoMathNode(io.ComfyNode):
         for v_name, v_tensor in V_norm.items():
             variables[v_name] = (lambda t=v_tensor: t)
             variables[v_name].is_lazy_var = True
+            components = _get_video_metadata(working_V[v_name])
+            variables.update(get_metadata_variables(v_name, components))
+            variables[f"{v_name}_images"] = v_tensor
 
         def lazy_v_stack():
             return get_v_variable(V_norm)[0]
@@ -243,6 +259,8 @@ class VideoMathNode(io.ComfyNode):
         for v_name, v_tensor in V_norm_waveforms.items():
             variables[v_name] = (lambda t=v_tensor: t)
             variables[v_name].is_lazy_var = True
+            variables.update(get_metadata_variables(v_name, _get_video_metadata(working_V[v_name])))
+            variables[f"{v_name}_audio"] = v_tensor
 
         def lazy_v_stack():
             return get_v_variable(V_norm_waveforms)[0]

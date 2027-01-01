@@ -71,7 +71,7 @@ def test_tensor_queries():
     assert torch.allclose(res_p, torch.tensor([0.0, 20.0, 40.0]))
 
 def test_list_with_tensor_query():
-    # Optimization: list input promoted to tensor for tensor query
+    # List input with a tensor query exercises the same promotion path for quantile and percentile.
     l = [0, 10, 20, 30, 40]
     q = torch.tensor([0.25, 0.75])
     vars = {"l": l, "q": q}
@@ -79,6 +79,10 @@ def test_list_with_tensor_query():
     res = parse_and_visit("quantile(l, q)", vars)
     assert isinstance(res, torch.Tensor)
     assert torch.allclose(res, torch.tensor([10.0, 30.0]))
+
+    p = torch.tensor([0.0, 50.0, 100.0])
+    res = parse_and_visit("percentile(l, p)", {"l": l, "p": p})
+    assert torch.allclose(res, torch.tensor([0.0, 20.0, 40.0]))
 
 def test_nd_tensor_query():
     # N-D tensor as query should reshape result

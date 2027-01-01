@@ -43,12 +43,6 @@ Icon = "https://raw.githubusercontent.com/mcDandy/more_math/60c026ecc2cd5f7600e8
 [tool.setuptools.package-data]
 "*" = ["*.*"]
 
-[tool.pytest.ini_options]
-minversion = "8.0"
-testpaths = [
-    "tests",
-]
-
 [tool.mypy]
 files = "."
 

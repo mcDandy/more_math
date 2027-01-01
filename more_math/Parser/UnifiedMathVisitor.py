@@ -6494,7 +6494,7 @@ class UnifiedMathVisitor(MathExprVisitor):
             params = [node.getText() for node in ctx.paramList().VARIABLE()]
         body = ctx.block() if ctx.block() else ctx.expr()
         closure = self.variables.copy()
-        return LambdaFunction(params, body, closure)
+        return LambdaFunction(params, body, closure, self.functions)
 
     def visitRidgedFunc(self, ctx):
         """ridged(seed, scale, [octaves], [offset], [shape])"""
@@ -6812,8 +6812,10 @@ class UnifiedMathVisitor(MathExprVisitor):
                 return self._unary_op(values[0], function.torch_op, function.scalar_op)
             return self._bin_op(values[0], values[1], function.torch_op, function.scalar_op, function.context or ctx)
 
+        caller_functions = self.functions
         self._scope_stack.append(self.variables)
         self.variables = function.env.copy()
+        self.functions = caller_functions | function.functions
         for param, value in zip(function.params, args):
             self.variables[param] = value
         self.depth += 1
@@ -6827,6 +6829,7 @@ class UnifiedMathVisitor(MathExprVisitor):
             raise ValueError(f"{prefix}break/continue outside of a loop in {name}")
         finally:
             self.variables = self._scope_stack.pop()
+            self.functions = caller_functions
             self.depth -= 1
 
     def _invoke_math_lambda(self, function, value, ctx, name):

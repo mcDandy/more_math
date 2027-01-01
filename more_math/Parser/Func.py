@@ -6,13 +6,14 @@ class FunctionValue:
 
 
 class LambdaFunction(FunctionValue):
-    __slots__ = ("params", "body", "env")
+    __slots__ = ("params", "body", "env", "functions")
 
-    def __init__(self, params, body, env):
+    def __init__(self, params, body, env, functions):
         super().__init__(len(params))
         self.params = params
         self.body = body
         self.env = env.copy() if env is not None else {}
+        self.functions = functions.copy()
 
 
 class NativeFunction(FunctionValue):

@@ -130,6 +130,19 @@ def test_any_expression_can_be_called():
     assert _visit("f = (x) -> (x) -> x * 3; f(2)(5)", {}) == 15
 
 
+def test_lambda_closes_over_named_functions_from_its_block():
+    expression = (
+        "make = () -> { helper(x) -> x + 1; return (y) -> helper(y); }; "
+        "f = make(); helper(x) -> x + 10; f(2)"
+    )
+    assert _visit(expression, {}) == 3
+
+
+def test_lambda_can_call_named_functions_defined_after_creation():
+    expression = "f = (x) -> later(x); later(x) -> x + 1; f(2)"
+    assert _visit(expression, {}) == 3
+
+
 def test_calls_compose_with_indexing_and_operators():
     assert _visit("f = (x) -> [x, x + 1]; f(2)[1]", {}) == 3
     assert _visit("f = (x) -> [x, x + 1, x + 2]; f(1)[0:2]", {}) == [1, 2]

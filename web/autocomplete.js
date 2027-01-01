@@ -667,6 +667,8 @@ export const EDITOR_SETTINGS = [
     },
 ];
 
+let nextAutocompleteId = 0;
+
 /**
  * Attach identifier autocomplete and built-in signature hints to a script
  * textarea. The popups are portaled to document.body. Must be attached before
@@ -678,13 +680,27 @@ export const EDITOR_SETTINGS = [
 export function attachAutocomplete(textarea, getSetting = () => undefined) {
     ensureAutocompleteStyles();
     const enabled = (id) => getSetting(id) !== false;
+    const listId = `mrmth-script-suggestions-${nextAutocompleteId++}`;
+    const ariaAttributes = ["role", "aria-label", "aria-autocomplete", "aria-expanded", "aria-controls", "aria-activedescendant"];
+    const previousAriaAttributes = new Map(ariaAttributes.map((name) => [name, textarea.getAttribute(name)]));
+
+    textarea.setAttribute("role", "combobox");
+    if (!textarea.hasAttribute("aria-label") && !textarea.hasAttribute("aria-labelledby")) {
+        textarea.setAttribute("aria-label", "Script editor");
+    }
+    textarea.setAttribute("aria-autocomplete", "list");
+    textarea.setAttribute("aria-expanded", "false");
+    textarea.setAttribute("aria-controls", listId);
 
     const layoutEl = document.createElement("div");
     layoutEl.className = "mrmth-autocomplete-layout";
     layoutEl.hidden = true;
 
     const listEl = document.createElement("ul");
+    listEl.id = listId;
     listEl.className = "mrmth-autocomplete";
+    listEl.setAttribute("role", "listbox");
+    listEl.setAttribute("aria-label", "Script suggestions");
     layoutEl.appendChild(listEl);
 
     const tooltipEl = document.createElement("div");
@@ -745,6 +761,8 @@ export function attachAutocomplete(textarea, getSetting = () => undefined) {
     const close = () => {
         open = false;
         layoutEl.hidden = true;
+        textarea.setAttribute("aria-expanded", "false");
+        textarea.removeAttribute("aria-activedescendant");
         listEl.innerHTML = "";
         tooltipEl.style.display = "none";
         items = [];
@@ -759,6 +777,7 @@ export function attachAutocomplete(textarea, getSetting = () => undefined) {
         prefixInfo = nextPrefix;
         open = true;
         layoutEl.hidden = false;
+        textarea.setAttribute("aria-expanded", "true");
         hideHint();
         render();
     };
@@ -781,6 +800,9 @@ export function attachAutocomplete(textarea, getSetting = () => undefined) {
         listEl.innerHTML = "";
         items.forEach((item, index) => {
             const li = document.createElement("li");
+            li.id = `${listId}-option-${index}`;
+            li.setAttribute("role", "option");
+            li.setAttribute("aria-selected", String(index === selectedIndex));
             li.className = `mrmth-autocomplete-item is-${item.kind}${index === selectedIndex ? " is-selected" : ""}`;
 
             const name = document.createElement("span");
@@ -805,7 +827,12 @@ export function attachAutocomplete(textarea, getSetting = () => undefined) {
 
             li.addEventListener("mouseenter", () => {
                 selectedIndex = index;
-                for (const el of listEl.children) el.classList.toggle("is-selected", el === li);
+                for (const el of listEl.children) {
+                    const selected = el === li;
+                    el.classList.toggle("is-selected", selected);
+                    el.setAttribute("aria-selected", String(selected));
+                }
+                textarea.setAttribute("aria-activedescendant", li.id);
                 updateTooltip(item);
             });
 
@@ -813,6 +840,7 @@ export function attachAutocomplete(textarea, getSetting = () => undefined) {
         });
 
         scrollSelectedIntoView();
+        textarea.setAttribute("aria-activedescendant", `${listId}-option-${selectedIndex}`);
         updateTooltip(items[selectedIndex]);
         positionDropdown();
     };
@@ -998,7 +1026,9 @@ export function attachAutocomplete(textarea, getSetting = () => undefined) {
     };
 
     const onSelectionChange = () => {
-        if (document.activeElement === textarea) updateHint();
+        if (document.activeElement !== textarea) return;
+        if (open) maybeOpen(false);
+        updateHint();
     };
 
     const onBlur = () => {
@@ -1030,6 +1060,10 @@ export function attachAutocomplete(textarea, getSetting = () => undefined) {
             document.removeEventListener("selectionchange", onSelectionChange);
             window.removeEventListener("scroll", onReposition, true);
             window.removeEventListener("resize", onReposition);
+            for (const [name, value] of previousAriaAttributes) {
+                if (value === null) textarea.removeAttribute(name);
+                else textarea.setAttribute(name, value);
+            }
             layoutEl.remove();
             hintEl.remove();
         },

@@ -85,7 +85,7 @@ def test_attention_qkv_targets_transform_only_the_selected_tensor():
         options = make_guider(target).model_options["transformer_options"]
         seen = {}
 
-        def original(q, k, v, heads, **kwargs):
+        def original(q, k, v, heads, seen=seen, **kwargs):
             seen.update(q=q, k=k, v=v)
             return q
 

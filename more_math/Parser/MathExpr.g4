@@ -447,17 +447,19 @@ func1:
 		*/
 	| MEAN LPAREN expr (COMMA expr)? RPAREN		# MeanFunc
 		/**
-		  std(x, [dims]) - computes the sample standard deviation of elements of x globally or along one or more dimensions
+		  std(x, [dims], [correction]) - computes standard deviation globally or along one or more dimensions
 		  - x: values (number, list or tensor)
 		  - dims: dimension or list of dimensions to reduce (default: all elements)
+		  - correction: value subtracted from the sample count when estimating variance (default: 1 for sample standard deviation; use 0 for population standard deviation)
 		*/
-	| STD LPAREN expr (COMMA expr)? RPAREN		# StdFunc
+	| STD LPAREN expr (COMMA expr (COMMA expr)?)? RPAREN		# StdFunc
 		/**
-		  var(x, [dims]) - computes the sample variance of elements of x globally or along one or more dimensions
+		  var(x, [dims], [correction]) - computes variance globally or along one or more dimensions
 		  - x: values (number, list or tensor)
 		  - dims: dimension or list of dimensions to reduce (default: all elements)
+		  - correction: value subtracted from the sample count when estimating variance (default: 1 for sample variance; use 0 for population variance)
 		*/
-	| VAR LPAREN expr (COMMA expr)? RPAREN		# VarFunc
+	| VAR LPAREN expr (COMMA expr (COMMA expr)?)? RPAREN		# VarFunc
 		/**
 		  prod(x, [dims]) - computes the product of elements of x globally or along one or more dimensions
 		  - x: values to multiply (number, list or tensor)

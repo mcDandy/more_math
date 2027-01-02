@@ -2787,37 +2787,39 @@ class UnifiedMathVisitor(MathExprVisitor):
                 return res.item() if self._is_tensor(res) and res.numel() == 1 else res
         return self._reduction_op(val, lambda x: torch.mean(x.float()), lambda x: sum(x) / len(x) if x else 0.0)
 
-    def _sample_statistic(self, val, dims, ctx, name, operation):
+    def _sample_statistic(self, val, dims, correction, ctx, name, operation):
         tsr = self._promote_to_tensor(val).float()
         normalized_dims = None
         if dims is not None:
             normalized_dims = self._normalize_dims(dims, tsr.ndim, ctx, f"{name} dimension")
 
         reduced_count = tsr.numel() if normalized_dims is None else math.prod(tsr.shape[dim] for dim in normalized_dims)
-        if reduced_count < 2:
+        if reduced_count <= correction:
             if normalized_dims is None:
                 return 0.0
             reduced_dims = set(normalized_dims)
             output_shape = tuple(size for dim, size in enumerate(tsr.shape) if dim not in reduced_dims)
             result = torch.zeros(output_shape, dtype=tsr.dtype, device=tsr.device)
         elif normalized_dims is None:
-            result = operation(tsr)
+            result = operation(tsr, correction=correction)
         else:
-            result = operation(tsr, dim=tuple(normalized_dims))
+            result = operation(tsr, dim=tuple(normalized_dims), correction=correction)
         return result.item() if result.numel() == 1 else result
 
     def visitStdFunc(self, ctx):
         val = (yield ctx.expr(0))
         if self._is_tensor(val) or self._is_list(val):
             dims = (yield ctx.expr(1)) if len(ctx.expr()) > 1 else None
-            return self._sample_statistic(val, dims, ctx, "std", torch.std)
+            correction = self._to_int((yield ctx.expr(2)), ctx, "std correction", strict=True) if len(ctx.expr()) > 2 else 1
+            return self._sample_statistic(val, dims, correction, ctx, "std", torch.std)
         return 0.0
 
     def visitVarFunc(self, ctx):
         val = (yield ctx.expr(0))
         if self._is_tensor(val) or self._is_list(val):
             dims = (yield ctx.expr(1)) if len(ctx.expr()) > 1 else None
-            return self._sample_statistic(val, dims, ctx, "var", torch.var)
+            correction = self._to_int((yield ctx.expr(2)), ctx, "var correction", strict=True) if len(ctx.expr()) > 2 else 1
+            return self._sample_statistic(val, dims, correction, ctx, "var", torch.var)
         return 0.0
 
     def visitCountFunc(self, ctx):

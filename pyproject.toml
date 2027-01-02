@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "more_math"
-version = "1.3.0"
+version = "1.4.0"
 tooltip = "Adds math nodes for numbers and types which do not need it."
 authors = [
   {name = "Daniel Martinek", email = "danda.martinek@gmail.com"}
@@ -12,7 +12,7 @@ authors = [
 readme = "README.md"
 license = {text = "GNU General Public License v3"}
 classifiers = []
-description = "Adds math nodes for INT, FLOAT, STRING, CONDITIONING, LATENT, IMAGE, MASK, NOISE, AUDIO, VIDEO, MODEL, CLIP, VAE, LORA, SIGMAS, and GUIDER types and allows usage of math expressions with large number of functions and variables, not limited to inputs. (lets be honest, it is now scripting engine). List of those is on github of this extension."
+description = "Adds math nodes for INT, FLOAT, STRING, CONDITIONING, LATENT, IMAGE, MASK, NOISE, AUDIO, VIDEO, MODEL, CLIP, VAE, LORA, SIGMAS, GUIDER and CURVE types and allows usage of math expressions with large number of functions and variables, not limited to inputs. (lets be honest, it is now scripting engine). List of those is on github of this extension."
 dependencies = [
 
 ]

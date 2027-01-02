@@ -1834,6 +1834,51 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#WindowFunc.
+    def visitWindowFunc(self, ctx:MathExprParser.WindowFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#MovingMeanFunc.
+    def visitMovingMeanFunc(self, ctx:MathExprParser.MovingMeanFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#MovingMinFunc.
+    def visitMovingMinFunc(self, ctx:MathExprParser.MovingMinFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#MovingMaxFunc.
+    def visitMovingMaxFunc(self, ctx:MathExprParser.MovingMaxFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#ResampleFunc.
+    def visitResampleFunc(self, ctx:MathExprParser.ResampleFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#AlignFunc.
+    def visitAlignFunc(self, ctx:MathExprParser.AlignFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#MaskedSumFunc.
+    def visitMaskedSumFunc(self, ctx:MathExprParser.MaskedSumFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#MaskedMeanFunc.
+    def visitMaskedMeanFunc(self, ctx:MathExprParser.MaskedMeanFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#MaskedNormalizeFunc.
+    def visitMaskedNormalizeFunc(self, ctx:MathExprParser.MaskedNormalizeFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#FadeFunc.
     def visitFadeFunc(self, ctx:MathExprParser.FadeFuncContext):
         return self.visitChildren(ctx)

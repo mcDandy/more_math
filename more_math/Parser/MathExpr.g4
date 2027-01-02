@@ -1903,6 +1903,24 @@ funcN:
 		  - eps: lower bound for the RMS divisor (default: 1e-12)
 		*/
 	| RMS_NORMALIZE LPAREN expr (COMMA expr (COMMA expr (COMMA expr)?)?)? RPAREN	# RmsNormalizeFunc
+		/** window(x, size, [step], [dim]) - returns overlapping tensor windows along dim (defaults: step=size, dim=-1) */
+	| WINDOW LPAREN expr COMMA expr (COMMA expr (COMMA expr)?)? RPAREN # WindowFunc
+		/** moving_mean(x, size, [step], [dim]) - mean over windows along dim */
+	| MOVING_MEAN LPAREN expr COMMA expr (COMMA expr (COMMA expr)?)? RPAREN # MovingMeanFunc
+		/** moving_min(x, size, [step], [dim]) - minimum over windows along dim */
+	| MOVING_MIN LPAREN expr COMMA expr (COMMA expr (COMMA expr)?)? RPAREN # MovingMinFunc
+		/** moving_max(x, size, [step], [dim]) - maximum over windows along dim */
+	| MOVING_MAX LPAREN expr COMMA expr (COMMA expr (COMMA expr)?)? RPAREN # MovingMaxFunc
+		/** resample(x, count, [dim], [mode]) - resamples one tensor dimension to count samples using linear or nearest interpolation */
+	| RESAMPLE LPAREN expr COMMA expr (COMMA expr (COMMA expr (COMMA expr)?)?)? RPAREN # ResampleFunc
+		/** align(a, b, [dim], [mode]) - resamples b so its selected dimension matches a */
+	| ALIGN LPAREN expr COMMA expr (COMMA expr (COMMA expr)?)? RPAREN # AlignFunc
+		/** masked_sum(x, mask, [dims]) - sums x where mask is nonzero */
+	| MASKED_SUM LPAREN expr COMMA expr (COMMA expr)? RPAREN # MaskedSumFunc
+		/** masked_mean(x, mask, [dims]) - averages x where mask is nonzero */
+	| MASKED_MEAN LPAREN expr COMMA expr (COMMA expr)? RPAREN # MaskedMeanFunc
+		/** masked_normalize(x, mask, [p], [dim], [eps]) - normalizes x along dim using only values selected by mask; unselected values become zero */
+	| MASKED_NORMALIZE LPAREN expr COMMA expr (COMMA expr (COMMA expr (COMMA expr)?)?)? RPAREN # MaskedNormalizeFunc
 		/** fade(x, [fade_in], [fade_out], [dim]) - applies linear fade envelopes along one tensor dimension
 		  - x: real tensor of any rank
 		  - fade_in: fraction of the dimension faded from 0 to 1 (default: 0)
@@ -2570,6 +2588,15 @@ CURVE_LENGTH: 'curve_length';
 POLYGON_DISTANCE: 'polygon_distance';
 CURVE_NEAREST: 'curve_nearest';
 CATMULL_ROM: 'catmull_rom';
+WINDOW: 'window';
+MOVING_MEAN: 'moving_mean';
+MOVING_MIN: 'moving_min';
+MOVING_MAX: 'moving_max';
+RESAMPLE: 'resample';
+ALIGN: 'align';
+MASKED_SUM: 'masked_sum';
+MASKED_MEAN: 'masked_mean';
+MASKED_NORMALIZE: 'masked_normalize';
 VARIABLE: ~[0-9 \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]
 		  ~[ \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]*;
 

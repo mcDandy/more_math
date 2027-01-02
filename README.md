@@ -237,6 +237,10 @@ You can also get the node from comfy manager under the name of More math.
 - `smin(x, ...[, dims])`: scalar minimum across inputs; optionally reduce the first tensor/list input across `dims`.
 - `smax(x, ...[, dims])`: scalar maximum across inputs; optionally reduce the first tensor/list input across `dims`.
 - `weighted_mean(x, weights, [dims])`: computes `sum(x * weights) / sum(weights)` globally or along one or more dimensions; raises an error if a reduction's weights sum to zero.
+- `masked_sum(x, mask, [dims])` / `masked_mean`: reduce only entries where `mask` is nonzero; the mask broadcasts to `x`, and empty selections return zero.
+- `masked_normalize(x, mask, [p], [dim], [eps])`: normalize selected values along `dim` (default `-1`); unselected values are zero.
+- `window(x, size, [step], [dim])`: extract sliding windows along `dim` (default `-1`); `step` defaults to `size`. The window axis is appended to the result.
+- `moving_mean(x, size, [step], [dim])`, `moving_min`, `moving_max`: reduce each sliding window along its appended window axis.
 
 #### 2.3 Sorting / Selection / Indices
 - `sort(x, [descending], [dim])`: tensors are sorted along the specified dimension (`dim`); if `dim` is not specified, it defaults to the last dimension (`dim=-1`); lists use Python sorting.
@@ -279,6 +283,8 @@ You can also get the node from comfy manager under the name of More math.
 - `interpolate_linear(tensor, scale)`: linear interpolation-based resizing. Scale can be a single float or a list. When it is a list, it is interpreted as the target output size.
 - `interpolate_area(tensor, scale)`: area interpolation-based resizing.
 - `interpolate_nearest(tensor, scale)` / `interpolate_nearest_exact`: nearest neighbor interpolation-based resizing.
+- `resample(x, count, [dim], [mode])`: resize one tensor dimension to `count` samples using `"linear"` (default) or `"nearest"` interpolation.
+- `align(a, b, [dim], [mode])`: resample `b` so its selected dimension matches `a`; interpolation modes match `resample`.
 
 #### 2.5 Linear Algebra
 - `dot(a, b)`: dot product after flattening.

@@ -3293,6 +3293,87 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#WindowFunc.
+    def enterWindowFunc(self, ctx:MathExprParser.WindowFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#WindowFunc.
+    def exitWindowFunc(self, ctx:MathExprParser.WindowFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#MovingMeanFunc.
+    def enterMovingMeanFunc(self, ctx:MathExprParser.MovingMeanFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#MovingMeanFunc.
+    def exitMovingMeanFunc(self, ctx:MathExprParser.MovingMeanFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#MovingMinFunc.
+    def enterMovingMinFunc(self, ctx:MathExprParser.MovingMinFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#MovingMinFunc.
+    def exitMovingMinFunc(self, ctx:MathExprParser.MovingMinFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#MovingMaxFunc.
+    def enterMovingMaxFunc(self, ctx:MathExprParser.MovingMaxFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#MovingMaxFunc.
+    def exitMovingMaxFunc(self, ctx:MathExprParser.MovingMaxFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#ResampleFunc.
+    def enterResampleFunc(self, ctx:MathExprParser.ResampleFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#ResampleFunc.
+    def exitResampleFunc(self, ctx:MathExprParser.ResampleFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#AlignFunc.
+    def enterAlignFunc(self, ctx:MathExprParser.AlignFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#AlignFunc.
+    def exitAlignFunc(self, ctx:MathExprParser.AlignFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#MaskedSumFunc.
+    def enterMaskedSumFunc(self, ctx:MathExprParser.MaskedSumFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#MaskedSumFunc.
+    def exitMaskedSumFunc(self, ctx:MathExprParser.MaskedSumFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#MaskedMeanFunc.
+    def enterMaskedMeanFunc(self, ctx:MathExprParser.MaskedMeanFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#MaskedMeanFunc.
+    def exitMaskedMeanFunc(self, ctx:MathExprParser.MaskedMeanFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#MaskedNormalizeFunc.
+    def enterMaskedNormalizeFunc(self, ctx:MathExprParser.MaskedNormalizeFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#MaskedNormalizeFunc.
+    def exitMaskedNormalizeFunc(self, ctx:MathExprParser.MaskedNormalizeFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#FadeFunc.
     def enterFadeFunc(self, ctx:MathExprParser.FadeFuncContext):
         pass

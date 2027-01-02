@@ -1578,6 +1578,110 @@ class UnifiedMathVisitor(MathExprVisitor):
         normalized = self._normalize_tensor(ctx, value, dims, eps, True) * target
         return normalized.tolist() if self._is_list(value) else normalized
 
+    def _windowed(self, ctx, value, size, step, dim):
+        value = self._promote_to_tensor(value)
+        size = self._to_int(size, ctx, "window size", strict=True)
+        step = size if step is None else self._to_int(step, ctx, "window step", strict=True)
+        dim = self._normalize_dims(dim, value.ndim, ctx, "window dimension")[0]
+        if size <= 0 or step <= 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: window size and step must be positive")
+        return value.unfold(dim, size, step)
+
+    def _window_func(self, ctx, reduction=None):
+        value = yield ctx.expr(0)
+        size = yield ctx.expr(1)
+        step = (yield ctx.expr(2)) if len(ctx.expr()) > 2 else None
+        dim = (yield ctx.expr(3)) if len(ctx.expr()) > 3 else -1
+        windows = self._windowed(ctx, value, size, step, dim)
+        if reduction is None:
+            return windows
+        return reduction(windows, dim=-1)
+
+    def visitWindowFunc(self, ctx):
+        return (yield from self._window_func(ctx))
+
+    def visitMovingMeanFunc(self, ctx):
+        return (yield from self._window_func(ctx, lambda x, dim: x.float().mean(dim=dim)))
+
+    def visitMovingMinFunc(self, ctx):
+        return (yield from self._window_func(ctx, torch.amin))
+
+    def visitMovingMaxFunc(self, ctx):
+        return (yield from self._window_func(ctx, torch.amax))
+
+    def visitResampleFunc(self, ctx):
+        value = self._promote_to_tensor((yield ctx.expr(0)))
+        count = self._to_int((yield ctx.expr(1)), ctx, "resample count", strict=True)
+        dim = self._to_int((yield ctx.expr(2)), ctx, "resample dimension", strict=True) if len(ctx.expr()) > 2 else -1
+        mode = str((yield ctx.expr(3))).lower() if len(ctx.expr()) > 3 else "linear"
+        if mode not in ("linear", "nearest"):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resample mode must be 'linear' or 'nearest'")
+        if count < 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resample count cannot be negative")
+        dim = self._normalize_dims(dim, value.ndim, ctx, "resample dimension")[0]
+        return self._resample_tensor(ctx, value, count, dim, mode)
+
+    def visitAlignFunc(self, ctx):
+        reference = self._promote_to_tensor((yield ctx.expr(0)))
+        value = self._promote_to_tensor((yield ctx.expr(1)))
+        dim = self._to_int((yield ctx.expr(2)), ctx, "align dimension", strict=True) if len(ctx.expr()) > 2 else -1
+        mode = str((yield ctx.expr(3))).lower() if len(ctx.expr()) > 3 else "linear"
+        dim = self._normalize_dims(dim, reference.ndim, ctx, "align dimension")[0]
+        return self._resample_tensor(ctx, value, reference.shape[dim], dim, mode)
+
+    def _resample_tensor(self, ctx, value, count, dim, mode):
+        if mode not in ("linear", "nearest"):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resample mode must be 'linear' or 'nearest'")
+        source_count = value.shape[dim]
+        if count == 0 or source_count == 0:
+            shape = list(value.shape)
+            shape[dim] = count
+            return value.new_empty(shape)
+        positions = torch.linspace(0, source_count - 1, count, device=value.device, dtype=torch.float32)
+        if mode == "nearest":
+            return torch.index_select(value, dim, positions.round().long())
+        low = positions.floor().long()
+        high = (low + 1).clamp_max(source_count - 1)
+        fraction = positions - low
+        interpolation_dtype = value.dtype if value.is_floating_point() or value.is_complex() else torch.float32
+        left = torch.index_select(value, dim, low).to(interpolation_dtype)
+        right = torch.index_select(value, dim, high).to(interpolation_dtype)
+        shape = [1] * value.ndim
+        shape[dim] = count
+        return torch.lerp(left, right, fraction.to(interpolation_dtype).reshape(shape))
+
+    def _masked_reduce(self, ctx, mean):
+        value = self._promote_to_tensor((yield ctx.expr(0)))
+        mask = self._promote_to_tensor((yield ctx.expr(1))).to(device=value.device).bool()
+        dims = (yield ctx.expr(2)) if len(ctx.expr()) > 2 else None
+        mask = torch.broadcast_to(mask, value.shape)
+        normalized_dims = self._normalize_dims(dims, value.ndim, ctx, "masked reduction dimension") if dims is not None else list(range(value.ndim))
+        dim = tuple(normalized_dims)
+        selected = value.masked_fill(~mask, 0)
+        result = selected.sum(dim=dim)
+        if mean:
+            count = mask.sum(dim=dim).clamp_min(1)
+            result = result / count
+        return result.item() if result.numel() == 1 else result
+
+    def visitMaskedSumFunc(self, ctx):
+        return (yield from self._masked_reduce(ctx, False))
+
+    def visitMaskedMeanFunc(self, ctx):
+        return (yield from self._masked_reduce(ctx, True))
+
+    def visitMaskedNormalizeFunc(self, ctx):
+        value = self._promote_to_tensor((yield ctx.expr(0)))
+        mask = self._promote_to_tensor((yield ctx.expr(1))).to(device=value.device).bool()
+        p = float((yield ctx.expr(2))) if len(ctx.expr()) > 2 else 2.0
+        dim = self._to_int((yield ctx.expr(3)), ctx, "masked_normalize dimension", strict=True) if len(ctx.expr()) > 3 else -1
+        eps = float((yield ctx.expr(4))) if len(ctx.expr()) > 4 else 1e-12
+        dim = self._normalize_dims(dim, value.ndim, ctx, "masked_normalize dimension")[0]
+        mask = torch.broadcast_to(mask, value.shape)
+        selected = value.masked_fill(~mask, 0)
+        divisor = selected.abs().pow(p).sum(dim=dim, keepdim=True).pow(1.0 / p).clamp_min(eps)
+        return torch.where(mask, value / divisor, 0)
+
     def visitFadeFunc(self, ctx):
         val = self._promote_to_tensor((yield ctx.expr(0)))
         fade_in = float((yield ctx.expr(1))) if len(ctx.expr()) > 1 else 0.0

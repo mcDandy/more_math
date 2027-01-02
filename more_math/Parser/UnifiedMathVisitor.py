@@ -1603,6 +1603,17 @@ class UnifiedMathVisitor(MathExprVisitor):
     def visitMovingMeanFunc(self, ctx):
         return (yield from self._window_func(ctx, lambda x, dim: x.float().mean(dim=dim)))
 
+    def visitMovingSumFunc(self, ctx):
+        return (yield from self._window_func(ctx, torch.sum))
+
+    def visitMovingStdFunc(self, ctx):
+        def sample_std(value, dim):
+            if value.shape[dim] <= 1:
+                return torch.zeros(value.shape[:-1], dtype=torch.float32, device=value.device)
+            return value.float().std(dim=dim, correction=1)
+
+        return (yield from self._window_func(ctx, sample_std))
+
     def visitMovingMinFunc(self, ctx):
         return (yield from self._window_func(ctx, torch.amin))
 
@@ -1650,25 +1661,45 @@ class UnifiedMathVisitor(MathExprVisitor):
         shape[dim] = count
         return torch.lerp(left, right, fraction.to(interpolation_dtype).reshape(shape))
 
-    def _masked_reduce(self, ctx, mean):
+    def _masked_reduce(self, ctx, operation):
         value = self._promote_to_tensor((yield ctx.expr(0)))
         mask = self._promote_to_tensor((yield ctx.expr(1))).to(device=value.device).bool()
         dims = (yield ctx.expr(2)) if len(ctx.expr()) > 2 else None
         mask = torch.broadcast_to(mask, value.shape)
         normalized_dims = self._normalize_dims(dims, value.ndim, ctx, "masked reduction dimension") if dims is not None else list(range(value.ndim))
         dim = tuple(normalized_dims)
-        selected = value.masked_fill(~mask, 0)
-        result = selected.sum(dim=dim)
-        if mean:
-            count = mask.sum(dim=dim).clamp_min(1)
-            result = result / count
+        count = mask.sum(dim=dim)
+        if operation == "sum" or operation == "mean":
+            result = value.masked_fill(~mask, 0).sum(dim=dim)
+            if operation == "mean":
+                result = result / count.clamp_min(1)
+        elif any(value.shape[axis] == 0 for axis in normalized_dims):
+            output_shape = tuple(size for axis, size in enumerate(value.shape) if axis not in normalized_dims)
+            result = value.new_zeros(output_shape)
+        else:
+            if value.is_floating_point():
+                fill = torch.inf if operation == "min" else -torch.inf
+            elif value.dtype == torch.bool:
+                fill = operation == "max"
+            else:
+                limits = torch.iinfo(value.dtype)
+                fill = limits.max if operation == "min" else limits.min
+            result = value.masked_fill(~mask, fill)
+            result = (torch.amin if operation == "min" else torch.amax)(result, dim=dim)
+            result = torch.where(count > 0, result, torch.zeros_like(result))
         return result.item() if result.numel() == 1 else result
 
     def visitMaskedSumFunc(self, ctx):
-        return (yield from self._masked_reduce(ctx, False))
+        return (yield from self._masked_reduce(ctx, "sum"))
 
     def visitMaskedMeanFunc(self, ctx):
-        return (yield from self._masked_reduce(ctx, True))
+        return (yield from self._masked_reduce(ctx, "mean"))
+
+    def visitMaskedMinFunc(self, ctx):
+        return (yield from self._masked_reduce(ctx, "min"))
+
+    def visitMaskedMaxFunc(self, ctx):
+        return (yield from self._masked_reduce(ctx, "max"))
 
     def visitMaskedNormalizeFunc(self, ctx):
         value = self._promote_to_tensor((yield ctx.expr(0)))

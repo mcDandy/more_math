@@ -1907,6 +1907,10 @@ funcN:
 	| WINDOW LPAREN expr COMMA expr (COMMA expr (COMMA expr)?)? RPAREN # WindowFunc
 		/** moving_mean(x, size, [step], [dim]) - mean over windows along dim */
 	| MOVING_MEAN LPAREN expr COMMA expr (COMMA expr (COMMA expr)?)? RPAREN # MovingMeanFunc
+		/** moving_sum(x, size, [step], [dim]) - sum over windows along dim */
+	| MOVING_SUM LPAREN expr COMMA expr (COMMA expr (COMMA expr)?)? RPAREN # MovingSumFunc
+		/** moving_std(x, size, [step], [dim]) - sample standard deviation over windows along dim */
+	| MOVING_STD LPAREN expr COMMA expr (COMMA expr (COMMA expr)?)? RPAREN # MovingStdFunc
 		/** moving_min(x, size, [step], [dim]) - minimum over windows along dim */
 	| MOVING_MIN LPAREN expr COMMA expr (COMMA expr (COMMA expr)?)? RPAREN # MovingMinFunc
 		/** moving_max(x, size, [step], [dim]) - maximum over windows along dim */
@@ -1919,6 +1923,10 @@ funcN:
 	| MASKED_SUM LPAREN expr COMMA expr (COMMA expr)? RPAREN # MaskedSumFunc
 		/** masked_mean(x, mask, [dims]) - averages x where mask is nonzero */
 	| MASKED_MEAN LPAREN expr COMMA expr (COMMA expr)? RPAREN # MaskedMeanFunc
+		/** masked_min(x, mask, [dims]) - minimum of selected values; empty selections return zero */
+	| MASKED_MIN LPAREN expr COMMA expr (COMMA expr)? RPAREN # MaskedMinFunc
+		/** masked_max(x, mask, [dims]) - maximum of selected values; empty selections return zero */
+	| MASKED_MAX LPAREN expr COMMA expr (COMMA expr)? RPAREN # MaskedMaxFunc
 		/** masked_normalize(x, mask, [p], [dim], [eps]) - normalizes x along dim using only values selected by mask; unselected values become zero */
 	| MASKED_NORMALIZE LPAREN expr COMMA expr (COMMA expr (COMMA expr (COMMA expr)?)?)? RPAREN # MaskedNormalizeFunc
 		/** fade(x, [fade_in], [fade_out], [dim]) - applies linear fade envelopes along one tensor dimension
@@ -2590,12 +2598,16 @@ CURVE_NEAREST: 'curve_nearest';
 CATMULL_ROM: 'catmull_rom';
 WINDOW: 'window';
 MOVING_MEAN: 'moving_mean';
+MOVING_SUM: 'moving_sum';
+MOVING_STD: 'moving_std';
 MOVING_MIN: 'moving_min';
 MOVING_MAX: 'moving_max';
 RESAMPLE: 'resample';
 ALIGN: 'align';
 MASKED_SUM: 'masked_sum';
 MASKED_MEAN: 'masked_mean';
+MASKED_MIN: 'masked_min';
+MASKED_MAX: 'masked_max';
 MASKED_NORMALIZE: 'masked_normalize';
 VARIABLE: ~[0-9 \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]
 		  ~[ \t\r\n,.;+\-*/%^<>=!|()[\]{}?:'"#\\]*;

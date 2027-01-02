@@ -3311,6 +3311,24 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#MovingSumFunc.
+    def enterMovingSumFunc(self, ctx:MathExprParser.MovingSumFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#MovingSumFunc.
+    def exitMovingSumFunc(self, ctx:MathExprParser.MovingSumFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#MovingStdFunc.
+    def enterMovingStdFunc(self, ctx:MathExprParser.MovingStdFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#MovingStdFunc.
+    def exitMovingStdFunc(self, ctx:MathExprParser.MovingStdFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#MovingMinFunc.
     def enterMovingMinFunc(self, ctx:MathExprParser.MovingMinFuncContext):
         pass
@@ -3362,6 +3380,24 @@ class MathExprListener(ParseTreeListener):
 
     # Exit a parse tree produced by MathExprParser#MaskedMeanFunc.
     def exitMaskedMeanFunc(self, ctx:MathExprParser.MaskedMeanFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#MaskedMinFunc.
+    def enterMaskedMinFunc(self, ctx:MathExprParser.MaskedMinFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#MaskedMinFunc.
+    def exitMaskedMinFunc(self, ctx:MathExprParser.MaskedMinFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#MaskedMaxFunc.
+    def enterMaskedMaxFunc(self, ctx:MathExprParser.MaskedMaxFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#MaskedMaxFunc.
+    def exitMaskedMaxFunc(self, ctx:MathExprParser.MaskedMaxFuncContext):
         pass
 
 

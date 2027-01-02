@@ -205,6 +205,8 @@ You can also get the node from comfy manager under the name of More math.
 - `snorm(x, [dim])`: L2/Frobenius norm of a scalar, list, or tensor. With `dim`, reduces along one or more dimensions.
 - `norm(x, [p], [dims])`: p-norm globally or along one or more dimensions; `p` defaults to `2`.
 - `normalize(x, [p], [dim], [eps])`: normalize each vector along `dim` (default `-1`); defaults to L2 and clamps the divisor to `eps` (`1e-12`). List input returns a nested list; tensor input returns a tensor.
+- `peak_normalize(x, [target], [dims], [eps])` / `rms_normalize`: scale a tensor to a peak or RMS target globally or independently along selected dimensions. Defaults: target `1`, all dimensions together, and `eps=1e-12`. Useful for audio waveforms, image tensors, and other numeric tensors.
+- `fade(x, [fade_in], [fade_out], [dim])`: applies linear fade envelopes along a dimension; fade lengths are fractions of that dimension. The default dimension is last.
 - `cossim(a, b)` / `cosine_similarity`: cosine similarity.
 - `flip(x, dims)`: flip selected dimensions; `dims` can be a single dimension, list, or tensor of dimensions, so multiple axes can be flipped at once.
 - `swap(tensor, dim, i1, i2)`: swap two indices along dimension `dim`.
@@ -312,6 +314,10 @@ You can also get the node from comfy manager under the name of More math.
 
 #### 3.1 Filters & Convolution
 - `blur(x, sigma, [auto_channels])` / `gaussian`: Gaussian blur using separable convolution. If `auto_channels` is truthy, tries orienting the input such that channel is in the direction of the filter; otherwise it expects the color dimension to be last.
+- `gaussian_filter(x, sigma, [dims])` / `lowpass`: separable Gaussian filtering on a tensor of any rank; defaults to the last dimension, and `dims` may select several dimensions.
+- `highpass(x, sigma, [dims])`: subtracts the Gaussian low-pass result from the input.
+- `unsharp_mask(x, amount, [sigma], [dims])` / `unsharp`: adds a scaled high-pass residual; works on images, audio, and other real tensors.
+- `local_contrast(x, amount, [sigma], [dims], [eps])`: boosts deviations from the local Gaussian mean using local standard deviation.
 - `edge(x, [kernel_size])`: Sobel-style edge detection.
 - `ezconvolution(tensor, ...)` / `ezconv`: convolution with auto layout handling.
 - `convolution(tensor, ...)` / `conv`: direct convolution. Expects [batch, channel, spatial...] layout.
@@ -337,6 +343,7 @@ You can also get the node from comfy manager under the name of More math.
 - `motion_mask(flow)`: motion/occlusion mask from flow.
 - `flow_to_image(flow)`: visualize flow as RGB.
 - `flow_apply(image, flow)`: warp image by flow.
+- `resize_flow(flow, size)` / `flow_resize`: resize `[..., H, W, 2]` flow to `[height, width]` and scale displacements to the new pixel grid.
 - `flow_mag(flow)` / `flow_magnitude`: flow vector magnitude (or anything else, uses first 2 positions of last dimension).
 - `flow_ang(flow)` / `flow_angle`: flow vector angle in radians (`atan2(dy, dx)`).  (or anything else, uses first 2 positions of last dimension)
 
@@ -345,10 +352,10 @@ You can also get the node from comfy manager under the name of More math.
 ### 5) Frequency Domain (FFT)
 - `fft(x, [dims], [norm])`: fast Fourier transform across all dimensions by default; `dims` may be one dimension or a list. `norm` is `backward` (default), `forward` or `ortho`.
 - `ifft(x, [shape], [dims], [norm])`: inverse FFT; `shape` still sets frequency variables only, `dims` selects transform dimensions, and `norm` is `backward` (default), `forward` or `ortho`.
-- `stft(x, n_fft, [hop_length], [win_length], [window])`: centered, one-sided complex short-time Fourier transform along the last axis. Defaults: hop `n_fft // 4`, window length `n_fft`, and Hann window. Window may be `hann`, `hamming`, `blackman`, `bartlett`, `rectangular`, or a 1D tensor.
-- `istft(x, n_fft, [hop_length], [win_length], [window], [length])`: reconstructs a real signal from `stft`; use the same FFT, hop, window length, and window. Optional `length` sets the reconstructed signal length.
-- `rfft(x, [dim])`: real-input FFT along `dim` (defaults to the last dimension).
-- `irfft(x, [n], [dim])`: inverse real FFT; `n` and `dim` are optional.
+- `stft(x, n_fft, [hop_length], [win_length], [window], [center], [normalized])`: centered, one-sided complex short-time Fourier transform along the last axis. Defaults: hop `n_fft // 4`, window length `n_fft`, Hann window, `center=true`, and `normalized=false`. Window may be `hann`, `hamming`, `blackman`, `bartlett`, `rectangular`, or a 1D tensor.
+- `istft(x, n_fft, [hop_length], [win_length], [window], [length], [center], [normalized])`: reconstructs a real signal from `stft`; use the same FFT, hop, window length, window, center, and normalization settings. Optional `length` sets the reconstructed signal length.
+- `rfft(x, [dim], [norm])`: real-input FFT along `dim` (defaults to the last dimension); `norm` is `backward` (default), `forward`, or `ortho`.
+- `irfft(x, [n], [dim], [norm])`: inverse real FFT; `n` and `dim` are optional, and `norm` is `backward` (default), `forward`, or `ortho`.
 - `angle(x)`: phase angle of complex values.
 - `complex(real, imag)`: constructs complex values from real and imaginary components; inputs broadcast.
 - `polar(magnitude, phase)`: constructs complex values from magnitudes and phases in radians.
@@ -379,17 +386,17 @@ You can also get the node from comfy manager under the name of More math.
 - `randw(seed, scale, concentration, [shape])` / `random_weibull`: Weibull distribution; tensor/list parameters apply elementwise.
 - `randchi2(seed, df, [shape])` / `random_chi2`: chi-squared distribution; tensor/list `df` applies elementwise.
 - `randt(seed, df, [shape])` / `random_studentt`: Student’s t distribution; tensor/list `df` applies elementwise.
-- `pink_noise(seed, [shape])` / `pink`: seeded pink noise with an approximately `1/f` power spectrum.
-- `brown_noise(seed, [shape])` / `brown`: seeded brown noise with an approximately `1/f^2` power spectrum.
-- Pink and brown noise are normalized to zero mean and unit variance independently along the last dimension; a last dimension shorter than two values falls back to seeded white noise.
+- `pink_noise(seed, [shape], [dim])` / `pink`: seeded pink noise with an approximately `1/f` power spectrum along `dim` (default: `-1`).
+- `brown_noise(seed, [shape], [dim])` / `brown`: seeded brown noise with an approximately `1/f^2` power spectrum along `dim` (default: `-1`).
+- Pink and brown noise are normalized to zero mean and unit variance independently along the selected dimension; a dimension shorter than two values falls back to seeded white noise. `dim` accepts negative indices.
 
 #### 6.2 Procedural Noise
 All procedural noises return values in `0..1`. Their scales, jitter, warp strength, and octave counts are scalar controls, not per-element parameter tensors. `offset` may be a scalar or a list/tensor of coordinate offsets, one per grid dimension; it shifts the sampling grid rather than scaling individual noise values.
-- `perlin(seed, scale, [octaves, [offset, [shape]]])` / `perlin_noise`: smooth gradient noise on arbitrary-dimensional grids; `scale` is scalar and `offset` is per dimension.
+- `perlin(seed, scale, [octaves, [offset, [shape, [persistence, [lacunarity]]]]])` / `perlin_noise`: smooth gradient noise on arbitrary-dimensional grids; `scale` is scalar and `offset` is per dimension. `persistence` defaults to `0.5` and `lacunarity` to `2`.
 - `voronoi(seed, scale, [jitter], [offset], [shape])` / `cellular` / `worley` / `voronoi_noise` / `cellular_noise`: cellular/Voronoi noise; `scale` and `jitter` are scalar, and `jitter` is clamped to `0..1`.
-- `plasma(seed, scale, [octaves, [offset, [shape]]])` / `turbulence` / `plasma_noise`: high-frequency turbulence-style noise; scale and octave count are scalar.
-- `ridged(seed, scale, [octaves, [offset, [shape]]])` / `ridged_noise`: ridged multifractal noise with sharp peaks; scale and octave count are scalar.
-- `domain_warp(seed, scale, warp_scale, warp_strength, [octaves, [warp_octaves, [offset, [shape]]]])` / `domain_warp_noise`: domain-warped noise; scale, warp scale/strength, and octave counts are scalar.
+- `plasma(seed, scale, [octaves, [offset, [shape, [persistence, [lacunarity]]]]])` / `turbulence` / `plasma_noise`: high-frequency turbulence-style noise; persistence defaults to `0.5` and lacunarity to `2`.
+- `ridged(seed, scale, [octaves, [offset, [shape, [persistence, [lacunarity, [ridge_power]]]]]])` / `ridged_noise`: ridged multifractal noise with sharp peaks; persistence defaults to `0.5`, lacunarity to `2`, and ridge power to `2`.
+- `domain_warp(seed, scale, warp_scale, warp_strength, [octaves, [warp_octaves, [offset, [shape, [persistence, [lacunarity]]]]]])` / `domain_warp_noise`: domain-warped noise; persistence defaults to `0.5` and lacunarity to `2` for both base and warp fields.
 
 #### 6.3 Noise Schedules
 Same schedules as ComfyUI's scheduler nodes, as a tensor of sigmas for the `SIGMAS` node.
@@ -436,6 +443,8 @@ Same schedules as ComfyUI's scheduler nodes, as a tensor of sigmas for the `SIGM
 
 ### 9) Color
 - `rgb_to_hsv(...)`: convert RGB to HSV.
+- `hue_rotate(rgb, degrees, [channel_dim])`: rotate hue in OKLab for RGB or RGBA tensors; defaults to channels in the last dimension and preserves alpha.
+- `saturate(rgb, factor, [channel_dim])`: scale OKLab chroma for RGB or RGBA tensors; `1` preserves chroma and `0` removes it.
   - accepts packed tensor/list input or separate `r, g, b`,
   - optional trailing boolean argument enables hue in degrees - the 2nd argument in packed mode (`rgb, [degrees]`), the 4th in separate mode (`r, g, b, [degrees]`).
 - `hsv_to_rgb(...)`: convert HSV to RGB.

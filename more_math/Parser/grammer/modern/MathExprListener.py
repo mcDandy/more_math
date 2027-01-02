@@ -2186,6 +2186,42 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#GaussianFilterFunc.
+    def enterGaussianFilterFunc(self, ctx:MathExprParser.GaussianFilterFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#GaussianFilterFunc.
+    def exitGaussianFilterFunc(self, ctx:MathExprParser.GaussianFilterFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#HighpassFunc.
+    def enterHighpassFunc(self, ctx:MathExprParser.HighpassFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#HighpassFunc.
+    def exitHighpassFunc(self, ctx:MathExprParser.HighpassFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#UnsharpMaskFunc.
+    def enterUnsharpMaskFunc(self, ctx:MathExprParser.UnsharpMaskFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#UnsharpMaskFunc.
+    def exitUnsharpMaskFunc(self, ctx:MathExprParser.UnsharpMaskFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#LocalContrastFunc.
+    def enterLocalContrastFunc(self, ctx:MathExprParser.LocalContrastFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#LocalContrastFunc.
+    def exitLocalContrastFunc(self, ctx:MathExprParser.LocalContrastFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#TopkIndFunc.
     def enterTopkIndFunc(self, ctx:MathExprParser.TopkIndFuncContext):
         pass
@@ -2381,6 +2417,15 @@ class MathExprListener(ParseTreeListener):
 
     # Exit a parse tree produced by MathExprParser#FlowApplyFunc.
     def exitFlowApplyFunc(self, ctx:MathExprParser.FlowApplyFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#ResizeFlowFunc.
+    def enterResizeFlowFunc(self, ctx:MathExprParser.ResizeFlowFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#ResizeFlowFunc.
+    def exitResizeFlowFunc(self, ctx:MathExprParser.ResizeFlowFuncContext):
         pass
 
 
@@ -2807,6 +2852,24 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#HueRotateFunc.
+    def enterHueRotateFunc(self, ctx:MathExprParser.HueRotateFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#HueRotateFunc.
+    def exitHueRotateFunc(self, ctx:MathExprParser.HueRotateFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#SaturateFunc.
+    def enterSaturateFunc(self, ctx:MathExprParser.SaturateFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#SaturateFunc.
+    def exitSaturateFunc(self, ctx:MathExprParser.SaturateFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#WhereFunc.
     def enterWhereFunc(self, ctx:MathExprParser.WhereFuncContext):
         pass
@@ -3119,6 +3182,33 @@ class MathExprListener(ParseTreeListener):
 
     # Exit a parse tree produced by MathExprParser#NormalizeFunc.
     def exitNormalizeFunc(self, ctx:MathExprParser.NormalizeFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#PeakNormalizeFunc.
+    def enterPeakNormalizeFunc(self, ctx:MathExprParser.PeakNormalizeFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#PeakNormalizeFunc.
+    def exitPeakNormalizeFunc(self, ctx:MathExprParser.PeakNormalizeFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#RmsNormalizeFunc.
+    def enterRmsNormalizeFunc(self, ctx:MathExprParser.RmsNormalizeFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#RmsNormalizeFunc.
+    def exitRmsNormalizeFunc(self, ctx:MathExprParser.RmsNormalizeFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#FadeFunc.
+    def enterFadeFunc(self, ctx:MathExprParser.FadeFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#FadeFunc.
+    def exitFadeFunc(self, ctx:MathExprParser.FadeFuncContext):
         pass
 
 

@@ -1543,6 +1543,61 @@ class UnifiedMathVisitor(MathExprVisitor):
         result = self._float8_restore(result, original_dtype)
         return result.tolist() if return_list else result
 
+    def _normalize_tensor(self, ctx, target, dims_arg, eps, use_rms):
+        source = target
+        val = self._promote_to_tensor(source)
+        eps = float(eps)
+        if eps < 0:
+            name = "rms_normalize" if use_rms else "peak_normalize"
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: {name} eps must be non-negative")
+        if val.ndim == 0:
+            scale = val.abs()
+        else:
+            dims = tuple(range(val.ndim)) if dims_arg is None else tuple(self._normalize_dims(dims_arg, val.ndim, ctx, "normalization dimension"))
+            if use_rms:
+                scale = val.abs().square().mean(dim=dims, keepdim=True).sqrt()
+            else:
+                scale = val.abs().amax(dim=dims, keepdim=True)
+        return val / scale.clamp_min(eps)
+
+    def visitPeakNormalizeFunc(self, ctx):
+        value = yield ctx.expr(0)
+        target = float((yield ctx.expr(1))) if len(ctx.expr()) > 1 else 1.0
+        dims = (yield ctx.expr(2)) if len(ctx.expr()) > 2 else None
+        eps = float((yield ctx.expr(3))) if len(ctx.expr()) > 3 else 1e-12
+        normalized = self._normalize_tensor(ctx, value, dims, eps, False) * target
+        return normalized.tolist() if self._is_list(value) else normalized
+
+    def visitRmsNormalizeFunc(self, ctx):
+        value = yield ctx.expr(0)
+        target = float((yield ctx.expr(1))) if len(ctx.expr()) > 1 else 1.0
+        dims = (yield ctx.expr(2)) if len(ctx.expr()) > 2 else None
+        eps = float((yield ctx.expr(3))) if len(ctx.expr()) > 3 else 1e-12
+        normalized = self._normalize_tensor(ctx, value, dims, eps, True) * target
+        return normalized.tolist() if self._is_list(value) else normalized
+
+    def visitFadeFunc(self, ctx):
+        val = self._promote_to_tensor((yield ctx.expr(0)))
+        fade_in = float((yield ctx.expr(1))) if len(ctx.expr()) > 1 else 0.0
+        fade_out = float((yield ctx.expr(2))) if len(ctx.expr()) > 2 else 0.0
+        dim = self._to_int((yield ctx.expr(3)), ctx, "fade dimension", strict=True) if len(ctx.expr()) > 3 else -1
+        if val.ndim == 0:
+            return val
+        dim = self._normalize_dims(dim, val.ndim, ctx, "fade dimension")[0]
+        length = val.shape[dim]
+        if length == 0:
+            return val
+        envelope = torch.ones(length, device=val.device, dtype=val.dtype if val.is_floating_point() else torch.float32)
+        fade_in_count = min(length, max(0, round(fade_in * length)))
+        fade_out_count = min(length, max(0, round(fade_out * length)))
+        if fade_in_count:
+            envelope[:fade_in_count] *= torch.linspace(0, 1, fade_in_count, device=val.device, dtype=envelope.dtype)
+        if fade_out_count:
+            envelope[-fade_out_count:] *= torch.linspace(1, 0, fade_out_count, device=val.device, dtype=envelope.dtype)
+        shape = [1] * val.ndim
+        shape[dim] = length
+        return val * envelope.reshape(shape)
+
     def visitGroupNormFunc(self, ctx):
         val = self._promote_to_tensor((yield ctx.expr(0)))
         if val.ndim < 2:
@@ -2522,14 +2577,16 @@ class UnifiedMathVisitor(MathExprVisitor):
             raise ValueError(f"{ctx.start.line}:{ctx.start.column}: stft win_length must be between 1 and n_fft")
         window_arg = (yield ctx.expr(4)) if len(ctx.expr()) > 4 else None
         window = self._stft_window(signal, win_length, window_arg, ctx, "stft")
+        center = self._to_bool((yield ctx.expr(5)), ctx, "stft center") if len(ctx.expr()) > 5 else True
+        normalized = self._to_bool((yield ctx.expr(6)), ctx, "stft normalized") if len(ctx.expr()) > 6 else False
         return torch.stft(
             signal,
             n_fft,
             hop_length=hop_length,
             win_length=win_length,
             window=window,
-            center=True,
-            normalized=False,
+            center=center,
+            normalized=normalized,
             onesided=True,
             return_complex=True,
         )
@@ -2548,14 +2605,16 @@ class UnifiedMathVisitor(MathExprVisitor):
         window_arg = (yield ctx.expr(4)) if len(ctx.expr()) > 4 else None
         window = self._stft_window(spectrum.real, win_length, window_arg, ctx, "istft")
         length = self._to_int((yield ctx.expr(5)), ctx, "istft length", strict=True) if len(ctx.expr()) > 5 else None
+        center = self._to_bool((yield ctx.expr(6)), ctx, "istft center") if len(ctx.expr()) > 6 else True
+        normalized = self._to_bool((yield ctx.expr(7)), ctx, "istft normalized") if len(ctx.expr()) > 7 else False
         return torch.istft(
             spectrum,
             n_fft,
             hop_length=hop_length,
             win_length=win_length,
             window=window,
-            center=True,
-            normalized=False,
+            center=center,
+            normalized=normalized,
             onesided=True,
             length=length,
         )
@@ -2578,17 +2637,23 @@ class UnifiedMathVisitor(MathExprVisitor):
     def visitRfftFunc(self, ctx):
         val = self._promote_to_tensor((yield ctx.expr(0)))
         dim = self._to_int((yield ctx.expr(1)), ctx, "rfft dimension", strict=True) if len(ctx.expr()) > 1 else -1
+        norm = str((yield ctx.expr(2))).strip().lower() if len(ctx.expr()) > 2 else "backward"
+        if norm not in ("backward", "forward", "ortho"):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: rfft norm must be backward, forward or ortho, got '{norm}'")
         if val.dtype in _FLOAT8_DTYPES or not (val.is_floating_point() or val.is_complex()):
             val = val.to(torch.float32)
-        return torch.fft.rfft(val, dim=dim)
+        return torch.fft.rfft(val, dim=dim, norm=norm)
 
     def visitIrfftFunc(self, ctx):
         val = self._promote_to_tensor((yield ctx.expr(0)))
         n = self._to_int((yield ctx.expr(1)), ctx, "irfft length", strict=True) if len(ctx.expr()) > 1 else None
         dim = self._to_int((yield ctx.expr(2)), ctx, "irfft dimension", strict=True) if len(ctx.expr()) > 2 else -1
+        norm = str((yield ctx.expr(3))).strip().lower() if len(ctx.expr()) > 3 else "backward"
+        if norm not in ("backward", "forward", "ortho"):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: irfft norm must be backward, forward or ortho, got '{norm}'")
         if val.dtype in _FLOAT8_DTYPES:
             val = val.to(torch.complex64)
-        return torch.fft.irfft(val, n=n, dim=dim)
+        return torch.fft.irfft(val, n=n, dim=dim, norm=norm)
 
     def visitSifftFunc(self, ctx):
         old_vars = self.variables
@@ -3064,6 +3129,22 @@ class UnifiedMathVisitor(MathExprVisitor):
         image = self._promote_to_tensor((yield ctx.expr(0)))
         flow = self._promote_to_tensor((yield ctx.expr(1)))
         return ofu.apply_flow(image, flow)
+
+    def visitResizeFlowFunc(self, ctx):
+        flow = self._promote_to_tensor((yield ctx.expr(0)))
+        size = self._normalize_shape_arg((yield ctx.expr(1)), ctx, "resize_flow size")
+        if flow.ndim < 3 or flow.shape[-1] != 2:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resize_flow expects [..., H, W, 2], got {tuple(flow.shape)}")
+        if len(size) != 2:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: resize_flow size must contain [height, width]")
+        original_dtype = flow.dtype
+        height, width = flow.shape[-3:-1]
+        leading_shape = flow.shape[:-3]
+        flow = flow.reshape(-1, height, width, 2).permute(0, 3, 1, 2)
+        resized = F.interpolate(flow.float(), size=size, mode="bilinear", align_corners=False)
+        resized[:, 0] *= size[1] / width
+        resized[:, 1] *= size[0] / height
+        return resized.permute(0, 2, 3, 1).reshape(*leading_shape, *size, 2).to(dtype=original_dtype)
 
     def visitFlipFunc(self, ctx):
         val = (yield ctx.expr(0))
@@ -3960,16 +4041,18 @@ class UnifiedMathVisitor(MathExprVisitor):
         shape_arg = self.shape
         if len(ctx.expr()) > 1:
             shape_arg = (yield ctx.expr(1))
+        dim = self._to_int((yield ctx.expr(2)), ctx, "pink_noise dim") if len(ctx.expr()) > 2 else -1
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "pink_noise")
-        return NoiseUtils.colored_noise(shape_arg, seed, self.device, beta=1.0)
+        return NoiseUtils.colored_noise(shape_arg, seed, self.device, beta=1.0, dim=dim)
 
     def visitBrownNoiseFunc(self, ctx):
         seed = self._to_int((yield ctx.expr(0)), ctx, "brown_noise seed")
         shape_arg = self.shape
         if len(ctx.expr()) > 1:
             shape_arg = (yield ctx.expr(1))
+        dim = self._to_int((yield ctx.expr(2)), ctx, "brown_noise dim") if len(ctx.expr()) > 2 else -1
         shape_arg = self._normalize_shape_arg(shape_arg, ctx, "brown_noise")
-        return NoiseUtils.colored_noise(shape_arg, seed, self.device, beta=2.0)
+        return NoiseUtils.colored_noise(shape_arg, seed, self.device, beta=2.0, dim=dim)
 
     def visitRandFunc(self, ctx):
         seed_val = yield ctx.expr(0)
@@ -4503,6 +4586,72 @@ class UnifiedMathVisitor(MathExprVisitor):
             return self._apply_conv_internal(x_h, kv, [1, kernel_size], 2)
 
         return self._apply_spatial_op(tsr, blur_op, original_shape) if reshap else blur_op(tsr)
+
+    def _gaussian_filter(self, value, sigma, dims):
+        val = self._promote_to_tensor(value)
+        if sigma <= 0 or val.ndim == 0 or val.numel() == 0:
+            return val
+        original_dtype = val.dtype
+        if not val.is_floating_point() or val.dtype in (torch.float16, torch.bfloat16):
+            val = val.float()
+        radius = max(1, math.ceil(3 * sigma))
+        coords = torch.arange(-radius, radius + 1, device=val.device, dtype=val.dtype)
+        kernel = torch.exp(-coords.square() / (2 * sigma * sigma))
+        kernel = kernel / kernel.sum()
+        result = val
+        for dim in dims:
+            length = result.shape[dim]
+            if length == 0:
+                continue
+            moved = result.movedim(dim, -1)
+            shape = moved.shape
+            rows = moved.reshape(-1, 1, length)
+            rows = F.pad(rows, (radius, radius), mode="replicate")
+            filtered = F.conv1d(rows, kernel.reshape(1, 1, -1))
+            result = filtered.reshape(shape).movedim(-1, dim)
+        return result.to(dtype=original_dtype) if original_dtype in (torch.float16, torch.bfloat16) else result
+
+    def _filter_dimensions(self, ctx, value, dims_arg, name):
+        if value.ndim == 0:
+            return ()
+        if dims_arg is None:
+            return (value.ndim - 1,)
+        return tuple(self._normalize_dims(dims_arg, value.ndim, ctx, f"{name} dimension"))
+
+    def visitGaussianFilterFunc(self, ctx):
+        val = self._promote_to_tensor((yield ctx.expr(0)))
+        sigma = float((yield ctx.expr(1)))
+        dims_arg = (yield ctx.expr(2)) if len(ctx.expr()) > 2 else None
+        dims = self._filter_dimensions(ctx, val, dims_arg, "gaussian_filter")
+        return self._gaussian_filter(val, sigma, dims)
+
+    def visitHighpassFunc(self, ctx):
+        val = self._promote_to_tensor((yield ctx.expr(0)))
+        sigma = float((yield ctx.expr(1)))
+        dims_arg = (yield ctx.expr(2)) if len(ctx.expr()) > 2 else None
+        dims = self._filter_dimensions(ctx, val, dims_arg, "highpass")
+        return val - self._gaussian_filter(val, sigma, dims)
+
+    def visitUnsharpMaskFunc(self, ctx):
+        val = self._promote_to_tensor((yield ctx.expr(0)))
+        amount = float((yield ctx.expr(1)))
+        sigma = float((yield ctx.expr(2))) if len(ctx.expr()) > 2 else 1.0
+        dims_arg = (yield ctx.expr(3)) if len(ctx.expr()) > 3 else None
+        dims = self._filter_dimensions(ctx, val, dims_arg, "unsharp_mask")
+        smooth = self._gaussian_filter(val, sigma, dims)
+        return val + amount * (val - smooth)
+
+    def visitLocalContrastFunc(self, ctx):
+        val = self._promote_to_tensor((yield ctx.expr(0))).float()
+        amount = float((yield ctx.expr(1)))
+        sigma = float((yield ctx.expr(2))) if len(ctx.expr()) > 2 else 1.0
+        dims_arg = (yield ctx.expr(3)) if len(ctx.expr()) > 3 else None
+        eps = float((yield ctx.expr(4))) if len(ctx.expr()) > 4 else 1e-6
+        dims = self._filter_dimensions(ctx, val, dims_arg, "local_contrast")
+        mean = self._gaussian_filter(val, sigma, dims)
+        second_moment = self._gaussian_filter(val.square(), sigma, dims)
+        std = (second_moment - mean.square()).clamp_min(0).sqrt().clamp_min(eps)
+        return val + amount * (val - mean) / std
 
     def visitDistFunc(self, ctx):
         x1 = yield ctx.expr(0)
@@ -5154,6 +5303,12 @@ class UnifiedMathVisitor(MathExprVisitor):
                 shape = tuple(int(x) for x in shape_arg)
             else:
                 shape = (int(shape_arg),)
+            expr_idx += 1
+        persistence_value = (yield ctx.expr(expr_idx)) if len(ctx.expr()) > expr_idx else 0.5
+        persistence = float(persistence_value.item()) if self._is_tensor(persistence_value) else float(persistence_value)
+        expr_idx += 1
+        lacunarity_value = (yield ctx.expr(expr_idx)) if len(ctx.expr()) > expr_idx else 2.0
+        lacunarity = float(lacunarity_value.item()) if self._is_tensor(lacunarity_value) else float(lacunarity_value)
 
         if len(shape) == 0:
             return torch.tensor(0.0, device=self.device)
@@ -5186,8 +5341,9 @@ class UnifiedMathVisitor(MathExprVisitor):
 
         if octaves > 1:
             result = noise
-            amplitude = 0.5
-            frequency = 2.0
+            amplitude = persistence
+            frequency = lacunarity
+            weight_sum = 1.0
             for octa in range(octaves - 1):
                 octave_noise = NoiseUtils.perlin_noise_nd(
                     grids_optimized,
@@ -5196,9 +5352,10 @@ class UnifiedMathVisitor(MathExprVisitor):
                     self.device
                 )
                 result = result + octave_noise * amplitude
-                amplitude *= 0.5
-                frequency *= 2.0
-            noise = result / (2 - 2 ** (1 - octaves))
+                weight_sum += amplitude
+                amplitude *= persistence
+                frequency *= lacunarity
+            noise = result / weight_sum
         target_shape = grids[0].shape
         noise = noise.view(target_shape)
         return noise * 0.5 + 0.5
@@ -5294,6 +5451,12 @@ class UnifiedMathVisitor(MathExprVisitor):
                 shape = tuple(int(x) for x in shape_arg)
             else:
                 shape = (int(shape_arg),)
+            expr_idx += 1
+        persistence_value = (yield ctx.expr(expr_idx)) if len(ctx.expr()) > expr_idx else 0.5
+        persistence = float(persistence_value.item()) if self._is_tensor(persistence_value) else float(persistence_value)
+        expr_idx += 1
+        lacunarity_value = (yield ctx.expr(expr_idx)) if len(ctx.expr()) > expr_idx else 2.0
+        lacunarity = float(lacunarity_value.item()) if self._is_tensor(lacunarity_value) else float(lacunarity_value)
 
         if len(shape) == 0:
             return torch.tensor(0.0, device=self.device)
@@ -5326,7 +5489,9 @@ class UnifiedMathVisitor(MathExprVisitor):
             scale=scale,
             seed=seed,
             device=self.device,
-            octaves=octaves
+            octaves=octaves,
+            persistence=persistence,
+            lacunarity=lacunarity,
         )
         target_shape = grids[0].shape
         noise = noise.view(target_shape)
@@ -6414,6 +6579,36 @@ class UnifiedMathVisitor(MathExprVisitor):
         rgb_lin = torch.stack([r_lin, g_lin, b_lin], dim=-1)
         return self._linear_to_srgb(rgb_lin)
 
+    def _adjust_oklab_color(self, ctx, rgb, channel_dim, hue_degrees=0.0, saturation=1.0):
+        rgb = self._promote_to_tensor(rgb)
+        if rgb.ndim == 0:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: color adjustment expects RGB or RGBA tensor")
+        channel_dim = self._normalize_dims(channel_dim, rgb.ndim, ctx, "color channel dimension")[0]
+        channels = rgb.movedim(channel_dim, -1)
+        if channels.shape[-1] not in (3, 4):
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: color adjustment expects 3 or 4 channels, got {channels.shape[-1]}")
+        alpha = channels[..., 3:] if channels.shape[-1] == 4 else None
+        lab = self._linear_to_oklab(channels[..., 0], channels[..., 1], channels[..., 2])
+        lightness, a, b = lab.unbind(dim=-1)
+        angle = torch.atan2(b, a) + math.radians(hue_degrees)
+        chroma = torch.sqrt(a.square() + b.square()) * saturation
+        adjusted = self._oklab_to_rgb(lightness, chroma * torch.cos(angle), chroma * torch.sin(angle))
+        if alpha is not None:
+            adjusted = torch.cat([adjusted, alpha], dim=-1)
+        return adjusted.movedim(-1, channel_dim)
+
+    def visitHueRotateFunc(self, ctx):
+        rgb = yield ctx.expr(0)
+        degrees = float((yield ctx.expr(1)))
+        channel_dim = self._to_int((yield ctx.expr(2)), ctx, "hue_rotate channel dimension", strict=True) if len(ctx.expr()) > 2 else -1
+        return self._adjust_oklab_color(ctx, rgb, channel_dim, hue_degrees=degrees)
+
+    def visitSaturateFunc(self, ctx):
+        rgb = yield ctx.expr(0)
+        factor = float((yield ctx.expr(1)))
+        channel_dim = self._to_int((yield ctx.expr(2)), ctx, "saturate channel dimension", strict=True) if len(ctx.expr()) > 2 else -1
+        return self._adjust_oklab_color(ctx, rgb, channel_dim, saturation=factor)
+
     def _cielab_to_rgb(self, L, a, b):
         delta = 6.0 / 29.0
 
@@ -6470,7 +6665,7 @@ class UnifiedMathVisitor(MathExprVisitor):
         return LambdaFunction(params, body, closure, self.functions)
 
     def visitRidgedFunc(self, ctx):
-        """ridged(seed, scale, [octaves], [offset], [shape])"""
+        """ridged(seed, scale, [octaves], [offset], [shape], [persistence], [lacunarity], [ridge_power])"""
         seed_val = yield ctx.expr(0)
         seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
 
@@ -6499,6 +6694,15 @@ class UnifiedMathVisitor(MathExprVisitor):
                 shape = tuple(int(x) for x in shape_arg)
             else:
                 shape = (int(shape_arg),)
+            expr_idx += 1
+        persistence_value = (yield ctx.expr(expr_idx)) if len(ctx.expr()) > expr_idx else 0.5
+        persistence = float(persistence_value.item()) if self._is_tensor(persistence_value) else float(persistence_value)
+        expr_idx += 1
+        lacunarity_value = (yield ctx.expr(expr_idx)) if len(ctx.expr()) > expr_idx else 2.0
+        lacunarity = float(lacunarity_value.item()) if self._is_tensor(lacunarity_value) else float(lacunarity_value)
+        expr_idx += 1
+        ridge_power_value = (yield ctx.expr(expr_idx)) if len(ctx.expr()) > expr_idx else 2.0
+        ridge_power = float(ridge_power_value.item()) if self._is_tensor(ridge_power_value) else float(ridge_power_value)
 
         if len(shape) == 0:
             return torch.tensor(0.0, device=self.device)
@@ -6536,12 +6740,21 @@ class UnifiedMathVisitor(MathExprVisitor):
             grids_filtered = torch.meshgrid(*ranges_filtered, indexing='ij')
             grids_optimized = tuple(grids_filtered)
 
-        noise = NoiseUtils.ridged_noise_nd(grids_optimized, scale, seed, self.device, octaves=octaves)
+        noise = NoiseUtils.ridged_noise_nd(
+            grids_optimized,
+            scale,
+            seed,
+            self.device,
+            octaves=octaves,
+            persistence=persistence,
+            lacunarity=lacunarity,
+            ridge_power=ridge_power,
+        )
         target_shape = tuple(int(x) for x in shape)
         return noise.view(target_shape)
 
     def visitDomainWarpFunc(self, ctx):
-        """domain_warp(seed, scale, warp_scale, warp_strength, [octaves], [warp_octaves], [offset], [shape])"""
+        """domain_warp(seed, scale, warp_scale, warp_strength, [octaves], [warp_octaves], [offset], [shape], [persistence], [lacunarity])"""
         seed_val = yield ctx.expr(0)
         seed = int(seed_val.item()) if self._is_tensor(seed_val) else int(seed_val)
 
@@ -6583,6 +6796,12 @@ class UnifiedMathVisitor(MathExprVisitor):
                 shape = tuple(int(x) for x in shape_arg)
             else:
                 shape = (int(shape_arg),)
+            expr_idx += 1
+        persistence_value = (yield ctx.expr(expr_idx)) if len(ctx.expr()) > expr_idx else 0.5
+        persistence = float(persistence_value.item()) if self._is_tensor(persistence_value) else float(persistence_value)
+        expr_idx += 1
+        lacunarity_value = (yield ctx.expr(expr_idx)) if len(ctx.expr()) > expr_idx else 2.0
+        lacunarity = float(lacunarity_value.item()) if self._is_tensor(lacunarity_value) else float(lacunarity_value)
 
         if len(shape) == 0:
             return torch.tensor(0.0, device=self.device)
@@ -6629,6 +6848,8 @@ class UnifiedMathVisitor(MathExprVisitor):
             warp_strength=warp_strength,
             octaves=octaves,
             warp_octaves=warp_octaves,
+            persistence=persistence,
+            lacunarity=lacunarity,
         )
         target_shape = tuple(int(x) for x in shape)
         return noise.view(target_shape)

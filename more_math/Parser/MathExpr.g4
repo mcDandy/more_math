@@ -707,24 +707,28 @@ func1:
 		*/
 	| SFFT LPAREN expr (COMMA expr (COMMA expr)?)? RPAREN	# SfftFunc
 		/**
-		  stft(x, n_fft, [hop_length], [win_length], [window]) - returns a centered, one-sided complex short-time Fourier transform
+		  stft(x, n_fft, [hop_length], [win_length], [window], [center], [normalized]) - returns a one-sided complex short-time Fourier transform
 		  - x: real-valued signal; the last dimension is time
 		  - n_fft: FFT size; output has n_fft // 2 + 1 frequency bins
 		  - hop_length: distance between adjacent frames (default: n_fft // 4)
 		  - win_length: window length, no larger than n_fft (default: n_fft)
 		  - window: hann (default), hamming, blackman, bartlett, rectangular or a one-dimensional window tensor
+		  - center: pad both ends so frame t is centered at t * hop_length (default: true)
+		  - normalized: apply Fourier transform normalization (default: false)
 		*/
-	| STFT LPAREN expr COMMA expr (COMMA expr (COMMA expr (COMMA expr)?)?)? RPAREN	# StftFunc
+	| STFT LPAREN expr COMMA expr (COMMA expr (COMMA expr (COMMA expr (COMMA expr (COMMA expr)?)?)?)?)? RPAREN	# StftFunc
 		/**
-		  istft(x, n_fft, [hop_length], [win_length], [window], [length]) - reconstructs a real signal from a one-sided complex short-time Fourier transform
+		  istft(x, n_fft, [hop_length], [win_length], [window], [length], [center], [normalized]) - reconstructs a real signal from a one-sided complex short-time Fourier transform
 		  - x: complex STFT with frequency and frame dimensions last
 		  - n_fft: FFT size used by stft()
 		  - hop_length: distance between adjacent frames (default: n_fft // 4)
 		  - win_length: window length used by stft() (default: n_fft)
 		  - window: window used by stft(); supports the same names and tensor values (default: hann)
 		  - length: optional output length; without it, the length is inferred from the frames
+		  - center: whether the STFT input was centered (default: true)
+		  - normalized: whether the STFT used Fourier transform normalization (default: false)
 		*/
-	| ISTFT LPAREN expr COMMA expr (COMMA expr (COMMA expr (COMMA expr (COMMA expr)?)?)?)? RPAREN	# IstftFunc
+	| ISTFT LPAREN expr COMMA expr (COMMA expr (COMMA expr (COMMA expr (COMMA expr (COMMA expr (COMMA expr)?)?)?)?)?)? RPAREN	# IstftFunc
 		/**
 		  dilate(x, [kernel_size], [iterations]) - applies morphological dilation to x with a square kernel (default size 3).
 		  - x: mask or image with values 0-1
@@ -934,11 +938,12 @@ func2:
 		*/
 	| LOGSUMEXP LPAREN expr (COMMA expr)? RPAREN		# LogsumexpFunc
 		/**
-		  rfft(x, [dim]) - computes the one-dimensional real-input FFT along dim (default: last dimension)
+		  rfft(x, [dim], [norm]) - computes the one-dimensional real-input FFT along dim (default: last dimension)
 		  - x: real-valued signal
 		  - dim: dimension to transform (default: last)
+		  - norm: normalization: backward (default), forward or ortho
 		*/
-	| RFFT LPAREN expr (COMMA expr)? RPAREN		# RfftFunc
+	| RFFT LPAREN expr (COMMA expr (COMMA expr)?)? RPAREN		# RfftFunc
 		/**
 		  trace(x) - sums the main diagonal of each square matrix in x
 		  - x: matrix, or a batch of matrices in the last two dimensions
@@ -995,6 +1000,33 @@ func2:
 		  - auto_channels: truthy to find the channel dimension automatically; otherwise channels must be last (default: false)
 		*/
 	| GAUSSIAN LPAREN expr COMMA expr (COMMA expr)? RPAREN	# GaussianFunc
+		/** gaussian_filter(x, sigma, [dims]) / lowpass: separable Gaussian low-pass filter across selected dimensions
+		  - x: real tensor of any rank
+		  - sigma: standard deviation in elements; values <= 0 return x
+		  - dims: dimension or list of dimensions to filter (default: last dimension)
+		*/
+	| GAUSSIAN_FILTER LPAREN expr COMMA expr (COMMA expr)? RPAREN	# GaussianFilterFunc
+		/** highpass(x, sigma, [dims]) - subtracts a Gaussian low-pass result from x
+		  - x: real tensor of any rank
+		  - sigma: standard deviation in elements; values <= 0 return zeros
+		  - dims: dimension or list of dimensions to filter (default: last dimension)
+		*/
+	| HIGHPASS LPAREN expr COMMA expr (COMMA expr)? RPAREN	# HighpassFunc
+		/** unsharp_mask(x, amount, [sigma], [dims]) - adds a scaled high-pass residual to x
+		  - x: real tensor of any rank
+		  - amount: high-pass strength; 1 adds one residual, 0 returns x
+		  - sigma: Gaussian standard deviation in elements (default: 1)
+		  - dims: dimension or list of dimensions to filter (default: last dimension)
+		*/
+	| UNSHARP_MASK LPAREN expr COMMA expr (COMMA expr (COMMA expr)?)? RPAREN	# UnsharpMaskFunc
+		/** local_contrast(x, amount, [sigma], [dims], [eps]) - boosts local deviations from a Gaussian neighborhood mean
+		  - x: real tensor of any rank
+		  - amount: contrast strength; 0 returns x
+		  - sigma: Gaussian neighborhood standard deviation in elements (default: 1)
+		  - dims: dimension or list of dimensions to filter (default: last dimension)
+		  - eps: lower bound for local standard deviation (default: 1e-6)
+		*/
+	| LOCAL_CONTRAST LPAREN expr COMMA expr (COMMA expr (COMMA expr (COMMA expr)?)?)? RPAREN	# LocalContrastFunc
 		/**
 		  topk_indices(x, k, [dim]) - returns the indices of the k largest elements along dim; without dim, returns indices into flatten(x)
 		  - x: list or tensor
@@ -1140,6 +1172,11 @@ func2:
 		  - flow: per-pixel displacement [..., 2], e.g. from rife()
 		*/
 	| FLOW_APPLY LPAREN expr COMMA expr RPAREN		# FlowApplyFunc
+		/** resize_flow(flow, size) - resizes [..., H, W, 2] flow and scales displacement values to the new pixel grid
+		  - flow: optical flow with horizontal and vertical displacement in the last dimension
+		  - size: output [height, width]
+		*/
+	| RESIZE_FLOW LPAREN expr COMMA expr RPAREN		# ResizeFlowFunc
 		/**
 		  rife(image1, image2, [tiling_size], [iterations], [multi_scale]) - computes the optical flow field ([H, W, 2]) between image1 and image2 using a RAFT-based model
 		  - image1: first frame
@@ -1354,12 +1391,13 @@ func3:
 		*/
 	| SIFFT LPAREN expr (COMMA expr (COMMA expr (COMMA expr)?)?)? RPAREN	# SifftFunc
 		/**
-		  irfft(x, [n], [dim]) - computes the inverse one-dimensional real FFT along dim (default: last dimension)
+		  irfft(x, [n], [dim], [norm]) - computes the inverse one-dimensional real FFT along dim (default: last dimension)
 		  - x: complex half-spectrum, e.g. from rfft()
 		  - n: length of the output signal (default: 2 * (input length - 1))
 		  - dim: dimension to transform (default: last)
+		  - norm: normalization: backward (default), forward or ortho
 		*/
-	| IRFFT LPAREN expr (COMMA expr (COMMA expr)?)? RPAREN	# IrfftFunc
+	| IRFFT LPAREN expr (COMMA expr (COMMA expr (COMMA expr)?)?)? RPAREN	# IrfftFunc
 		/**
 		  overlay(base, overlay, offset, [opacity], [mode]) - overlays overlay on base at offset. Opacity controls blending. It can be tensor or float. If it is tensor it should be the same shape as overlay. For tensors, mode picks a blend mode like blend()
 		  - base: background value, list, text or tensor
@@ -1476,6 +1514,18 @@ func3:
 		  - v: value (brightness) 0-1
 		*/
 	| HSV_TO_RGB LPAREN expr (COMMA expr COMMA expr)? (COMMA expr)? RPAREN	# HsvToRgbFunc
+		/** hue_rotate(rgb, degrees, [channel_dim]) - rotates hue in OKLab while preserving lightness, chroma and alpha
+		  - rgb: RGB or RGBA tensor
+		  - degrees: hue rotation in degrees
+		  - channel_dim: RGB(A) channel dimension (default: last)
+		*/
+	| HUE_ROTATE LPAREN expr COMMA expr (COMMA expr)? RPAREN	# HueRotateFunc
+		/** saturate(rgb, factor, [channel_dim]) - scales OKLab chroma while preserving lightness and alpha
+		  - rgb: RGB or RGBA tensor
+		  - factor: chroma multiplier; 1 keeps saturation and 0 removes it
+		  - channel_dim: RGB(A) channel dimension (default: last)
+		*/
+	| SATURATE LPAREN expr COMMA expr (COMMA expr)? RPAREN	# SaturateFunc
 		/**
 		  where(condition, if_true, if_false) - returns if_true where condition is non-zero, otherwise if_false. Runs per element
 		  - condition: non-zero selects if_true, zero selects if_false
@@ -1768,6 +1818,27 @@ funcN:
 		  - eps: smallest allowed divisor (default: 1e-12)
 		*/
 	| NORMALIZE LPAREN expr (COMMA expr (COMMA expr (COMMA expr)?)?)? RPAREN	# NormalizeFunc
+		/** peak_normalize(x, [target], [dims], [eps]) - scales x so each selected region has the requested maximum absolute value
+		  - x: number, list or tensor
+		  - target: desired peak magnitude (default: 1)
+		  - dims: dimension or list of dimensions to normalize independently (default: all elements together)
+		  - eps: lower bound for the peak divisor (default: 1e-12)
+		*/
+	| PEAK_NORMALIZE LPAREN expr (COMMA expr (COMMA expr (COMMA expr)?)?)? RPAREN	# PeakNormalizeFunc
+		/** rms_normalize(x, [target], [dims], [eps]) - scales x so each selected region has the requested root-mean-square value
+		  - x: number, list or tensor
+		  - target: desired RMS magnitude (default: 1)
+		  - dims: dimension or list of dimensions to normalize independently (default: all elements together)
+		  - eps: lower bound for the RMS divisor (default: 1e-12)
+		*/
+	| RMS_NORMALIZE LPAREN expr (COMMA expr (COMMA expr (COMMA expr)?)?)? RPAREN	# RmsNormalizeFunc
+		/** fade(x, [fade_in], [fade_out], [dim]) - applies linear fade envelopes along one tensor dimension
+		  - x: real tensor of any rank
+		  - fade_in: fraction of the dimension faded from 0 to 1 (default: 0)
+		  - fade_out: fraction faded from 1 to 0 (default: 0)
+		  - dim: dimension to fade along (default: last)
+		*/
+	| FADE LPAREN expr (COMMA expr (COMMA expr (COMMA expr)?)?)? RPAREN	# FadeFunc
 		/**
 		  group_norm(x, groups, [weight], [bias], [eps]) - applies channel-first GroupNorm to [N, C, ...] input
 		  - x: tensor shaped [N, C, ...]
@@ -1878,17 +1949,19 @@ funcNoise:
 		*/
 	NOISE LPAREN expr (COMMA expr)? RPAREN				# NoiseFunc
 		/**
-		  pink_noise(seed, [shape]) - generates seeded pink noise (approximately 1/f power spectrum), normalized to zero mean and unit variance along the last dimension
+		  pink_noise(seed, [shape], [dim]) - generates seeded pink noise (approximately 1/f power spectrum), normalized to zero mean and unit variance along dim (default: last)
 		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - shape: output shape as a list (default: the shape of the node's input)
+		  - dim: tensor dimension along which to apply the spectrum (default: -1)
 		*/
-	| PINK_NOISE LPAREN expr (COMMA expr)? RPAREN		# PinkNoiseFunc
+	| PINK_NOISE LPAREN expr (COMMA expr)? (COMMA expr)? RPAREN		# PinkNoiseFunc
 		/**
-		  brown_noise(seed, [shape]) - generates seeded brown noise (approximately 1/f^2 power spectrum), normalized to zero mean and unit variance along the last dimension
+		  brown_noise(seed, [shape], [dim]) - generates seeded brown noise (approximately 1/f^2 power spectrum), normalized to zero mean and unit variance along dim (default: last)
 		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - shape: output shape as a list (default: the shape of the node's input)
+		  - dim: tensor dimension along which to apply the spectrum (default: -1)
 		*/
-	| BROWN_NOISE LPAREN expr (COMMA expr)? RPAREN		# BrownNoiseFunc
+	| BROWN_NOISE LPAREN expr (COMMA expr)? (COMMA expr)? RPAREN		# BrownNoiseFunc
 		/**
 		  random_uniform(seed, [shape]) - generates uniform random values in [0, 1)
 		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
@@ -1995,14 +2068,16 @@ funcNoise:
 		*/
 	| BINOMIALDIST LPAREN expr COMMA expr COMMA expr (COMMA expr)? RPAREN	# BinomialDistFunc
 		/**
-		  perlin_noise(seed, scale, [octaves], [offset], [shape]) - generates Perlin gradient noise in 0-1 (default 1 octave)
+		  perlin_noise(seed, scale, [octaves], [offset], [shape], [persistence], [lacunarity]) - generates Perlin gradient noise in 0-1 (default 1 octave)
 		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - scale: scalar feature size in elements; larger values give smoother noise
 		  - octaves: scalar number of detail layers, each half the size of the previous (default: 1)
 		  - offset: scalar or per-dimension list/tensor shifting the sampling grid (default: 0)
 		  - shape: output shape as a list (default: the shape of the node's input)
+		  - persistence: amplitude multiplier per octave (default: 0.5)
+		  - lacunarity: frequency multiplier per octave (default: 2)
 		*/
-	| PERLIN LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN		# PerlinFunc
+	| PERLIN LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN		# PerlinFunc
 		/**
 		  cellular_noise(seed, scale, [jitter], [offset], [shape]) - generates Cellular/Voronoi noise in 0-1: distance to the nearest feature point (jitter 0-1, default 0.5)
 		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
@@ -2013,25 +2088,30 @@ funcNoise:
 		*/
 	| CELLULAR LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN		# CellularFunc
 		/**
-		  plasma_noise(seed, scale, [octaves], [offset], [shape]) - generates Plasma/Turbulence noise in 0-1 - same as perlin but default octaves 4
+		  plasma_noise(seed, scale, [octaves], [offset], [shape], [persistence], [lacunarity]) - generates Plasma/Turbulence noise in 0-1 - same as perlin but default octaves 4
 		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - scale: scalar feature size in elements; larger values give smoother noise
 		  - octaves: scalar number of detail layers, each half the size of the previous (default: 4)
 		  - offset: scalar or per-dimension list/tensor shifting the sampling grid (default: 0)
 		  - shape: output shape as a list (default: the shape of the node's input)
+		  - persistence: amplitude multiplier per octave (default: 0.5)
+		  - lacunarity: frequency multiplier per octave (default: 2)
 		*/
-	| PLASMA LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN		# PlasmaFunc
+	| PLASMA LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN		# PlasmaFunc
 		/**
-		  ridged_noise(seed, scale, [octaves], [offset], [shape]) - generates ridged multi-fractal noise in 0-1 (default 4 octaves)
+		  ridged_noise(seed, scale, [octaves], [offset], [shape], [persistence], [lacunarity], [ridge_power]) - generates ridged multi-fractal noise in 0-1 (default 4 octaves)
 		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - scale: scalar feature size in elements; larger values give smoother noise
 		  - octaves: scalar number of detail layers, each half the size of the previous (default: 4)
 		  - offset: scalar or per-dimension list/tensor shifting the sampling grid (default: 0)
 		  - shape: output shape as a list (default: the shape of the node's input)
+		  - persistence: amplitude multiplier per octave (default: 0.5)
+		  - lacunarity: frequency multiplier per octave (default: 2)
+		  - ridge_power: exponent applied to ridge peaks (default: 2)
 		*/
-	| RIDGED LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN		# RidgedFunc
+	| RIDGED LPAREN expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN		# RidgedFunc
 		/**
-		  domain_warp_noise(seed, scale, warp_scale, warp_strength, [octaves], [warp_octaves], [offset], [shape]) - generates domain warped Perlin noise in 0-1 (defaults: 4 octaves, 2 warp octaves)
+		  domain_warp_noise(seed, scale, warp_scale, warp_strength, [octaves], [warp_octaves], [offset], [shape], [persistence], [lacunarity]) - generates domain warped Perlin noise in 0-1 (defaults: 4 octaves, 2 warp octaves)
 		  - seed: random seed; the same seed gives repeatable values on the same device and PyTorch backend
 		  - scale: scalar feature size in elements; larger values give smoother noise
 		  - warp_scale: scalar feature size of the warp field in elements
@@ -2040,8 +2120,10 @@ funcNoise:
 		  - warp_octaves: scalar detail layers of the warp field (default: 2)
 		  - offset: scalar or per-dimension list/tensor shifting the sampling grid (default: 0)
 		  - shape: output shape as a list (default: the shape of the node's input)
+		  - persistence: amplitude multiplier per octave for base and warp fields (default: 0.5)
+		  - lacunarity: frequency multiplier per octave for base and warp fields (default: 2)
 		*/
-	| DOMAIN_WARP LPAREN expr COMMA expr COMMA expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN	# DomainWarpFunc;
+	| DOMAIN_WARP LPAREN expr COMMA expr COMMA expr COMMA expr (COMMA expr)? (COMMA expr)? (COMMA expr)? (COMMA expr)? (COMMA expr)? (COMMA expr)? RPAREN	# DomainWarpFunc;
 
 // LEXER RULES
 
@@ -2073,6 +2155,9 @@ LOGADDEXP: 'logaddexp';
 LOGSUMEXP: 'logsumexp';
 NORM: 'norm';
 NORMALIZE: 'normalize';
+PEAK_NORMALIZE: 'peak_normalize';
+RMS_NORMALIZE: 'rms_normalize';
+FADE: 'fade';
 GROUP_NORM: 'group_norm';
 OUTER: 'outer';
 TRACE: 'trace';
@@ -2167,6 +2252,10 @@ EDGE: 'edge';
 DISTANCE_TRANSFORM: 'distance_transform';
 GRAYSCALE: 'grayscale';
 GAUSSIAN: 'blur' | 'gaussian';
+GAUSSIAN_FILTER: 'gaussian_filter' | 'lowpass';
+HIGHPASS: 'highpass';
+UNSHARP_MASK: 'unsharp_mask' | 'unsharp';
+LOCAL_CONTRAST: 'local_contrast';
 MEDIAN: 'median';
 MODE: 'mode';
 CUMMAX: 'cummax';
@@ -2196,6 +2285,7 @@ FLATTEN: 'flatten';
 APPEND: 'append';
 GET_VALUE: 'get_value';
 FLOW_APPLY: 'flow_apply';
+RESIZE_FLOW: 'resize_flow' | 'flow_resize';
 BATCH_SHUFFLE: 'batch_shuffle' | 'shuffle' | 'select';
 MOTION_MASK: 'motion_mask';
 FLOW_TO_IMAGE: 'flow_to_image';
@@ -2265,6 +2355,8 @@ OKLAB_TO_RGB: 'oklab_to_rgb';
 CIELAB_TO_RGB: 'cielab_to_rgb';
 RGB_TO_HSV: 'rgb_to_hsv';
 HSV_TO_RGB: 'hsv_to_rgb';
+HUE_ROTATE: 'hue_rotate';
+SATURATE: 'saturate';
 INT_TO_RGB: 'int_to_rgb';
 RGB_TO_INT: 'rgb_to_int';
 INTERPOLATE_LINEAR: 'interpolate_linear';

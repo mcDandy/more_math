@@ -1219,6 +1219,26 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#GaussianFilterFunc.
+    def visitGaussianFilterFunc(self, ctx:MathExprParser.GaussianFilterFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#HighpassFunc.
+    def visitHighpassFunc(self, ctx:MathExprParser.HighpassFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#UnsharpMaskFunc.
+    def visitUnsharpMaskFunc(self, ctx:MathExprParser.UnsharpMaskFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#LocalContrastFunc.
+    def visitLocalContrastFunc(self, ctx:MathExprParser.LocalContrastFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#TopkIndFunc.
     def visitTopkIndFunc(self, ctx:MathExprParser.TopkIndFuncContext):
         return self.visitChildren(ctx)
@@ -1326,6 +1346,11 @@ class MathExprVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by MathExprParser#FlowApplyFunc.
     def visitFlowApplyFunc(self, ctx:MathExprParser.FlowApplyFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#ResizeFlowFunc.
+    def visitResizeFlowFunc(self, ctx:MathExprParser.ResizeFlowFuncContext):
         return self.visitChildren(ctx)
 
 
@@ -1564,6 +1589,16 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#HueRotateFunc.
+    def visitHueRotateFunc(self, ctx:MathExprParser.HueRotateFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#SaturateFunc.
+    def visitSaturateFunc(self, ctx:MathExprParser.SaturateFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#WhereFunc.
     def visitWhereFunc(self, ctx:MathExprParser.WhereFuncContext):
         return self.visitChildren(ctx)
@@ -1736,6 +1771,21 @@ class MathExprVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by MathExprParser#NormalizeFunc.
     def visitNormalizeFunc(self, ctx:MathExprParser.NormalizeFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#PeakNormalizeFunc.
+    def visitPeakNormalizeFunc(self, ctx:MathExprParser.PeakNormalizeFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#RmsNormalizeFunc.
+    def visitRmsNormalizeFunc(self, ctx:MathExprParser.RmsNormalizeFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#FadeFunc.
+    def visitFadeFunc(self, ctx:MathExprParser.FadeFuncContext):
         return self.visitChildren(ctx)
 
 

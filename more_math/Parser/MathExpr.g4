@@ -310,10 +310,11 @@ func1:
 		*/
 	| CEIL LPAREN expr RPAREN			# CeilFunc
 		/**
-		  round(x) - rounds x to the nearest integer
+		  round(x, [decimals]) - rounds x to the nearest integer, or to the given number of decimal places
 		  - x: number, list or tensor; applied to each element
+		  - decimals: number of decimal places to keep (default: 0)
 		*/
-	| ROUND LPAREN expr RPAREN			# RoundFunc
+	| ROUND LPAREN expr (COMMA expr)? RPAREN			# RoundFunc
 		/**
 		  gamma(x) - computes the gamma function (per element)
 		  - x: number, list or tensor; applied to each element

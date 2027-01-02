@@ -1365,7 +1365,9 @@ class UnifiedMathVisitor(MathExprVisitor):
         return self._unary_op((yield ctx.expr()), torch.ceil, math.ceil)
 
     def visitRoundFunc(self, ctx):
-        return self._unary_op((yield ctx.expr()), torch.round, round)
+        value = yield ctx.expr(0)
+        decimals = self._to_int((yield ctx.expr(1)), ctx, "decimals", strict=True) if len(ctx.expr()) > 1 else 0
+        return self._unary_op(value, lambda x: torch.round(x, decimals=decimals), lambda x: round(x, decimals))
 
     def visitSignFunc(self, ctx):
         return self._unary_op((yield ctx.expr()), torch.sign, lambda x: (1.0 if x > 0 else (-1.0 if x < 0 else 0.0)))

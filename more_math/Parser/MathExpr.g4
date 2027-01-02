@@ -555,6 +555,20 @@ func1:
 		*/
 	| MEDIAN LPAREN expr (COMMA expr)? RPAREN			# MedianFunc
 		/**
+		  mad(x, [dim], [scale]) - computes median absolute deviation from the median
+		  - x: values (list or tensor)
+		  - dim: dimension to reduce (default: all elements)
+		  - scale: multiplier applied to the raw deviation (default: 1)
+		*/
+	| MAD LPAREN expr (COMMA expr (COMMA expr)?)? RPAREN	# MadFunc
+		/**
+		  trimmed_mean(x, proportion, [dim]) - computes the mean after removing the given fraction from each tail
+		  - x: values (list or tensor)
+		  - proportion: fraction in the range 0..0.5 to remove from each tail
+		  - dim: dimension to reduce (default: all elements)
+		*/
+	| TRIMMED_MEAN LPAREN expr COMMA expr (COMMA expr)? RPAREN	# TrimmedMeanFunc
+		/**
 		  mode(x, [dim]) - computes the mode globally or along one dimension
 		  - x: values (list or tensor)
 		  - dim: dimension to reduce (default: all elements)
@@ -2322,6 +2336,8 @@ HIGHPASS: 'highpass';
 UNSHARP_MASK: 'unsharp_mask' | 'unsharp';
 LOCAL_CONTRAST: 'local_contrast';
 MEDIAN: 'median';
+MAD: 'mad';
+TRIMMED_MEAN: 'trimmed_mean';
 MODE: 'mode';
 CUMMAX: 'cummax';
 CUMMIN: 'cummin';

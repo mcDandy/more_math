@@ -1520,6 +1520,24 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#MadFunc.
+    def enterMadFunc(self, ctx:MathExprParser.MadFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#MadFunc.
+    def exitMadFunc(self, ctx:MathExprParser.MadFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#TrimmedMeanFunc.
+    def enterTrimmedMeanFunc(self, ctx:MathExprParser.TrimmedMeanFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#TrimmedMeanFunc.
+    def exitTrimmedMeanFunc(self, ctx:MathExprParser.TrimmedMeanFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#ModeFunc.
     def enterModeFunc(self, ctx:MathExprParser.ModeFuncContext):
         pass

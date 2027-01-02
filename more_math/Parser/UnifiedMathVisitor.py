@@ -4472,6 +4472,38 @@ class UnifiedMathVisitor(MathExprVisitor):
         if self._is_list(val): return sorted(val)[(len(val) - 1) // 2]
         return val
 
+    def visitMadFunc(self, ctx):
+        val = (yield ctx.expr(0))
+        if self._is_tensor(val) or self._is_list(val):
+            tsr = self._promote_to_tensor(val).float()
+            dim = self._to_int((yield ctx.expr(1)), ctx, "mad dimension", strict=True) if len(ctx.expr()) > 1 else None
+            scale = (yield ctx.expr(2)) if len(ctx.expr()) > 2 else 1.0
+            if dim is None:
+                center = torch.median(tsr)
+                result = torch.median(torch.abs(tsr - center))
+            else:
+                center = torch.median(tsr, dim=dim, keepdim=True).values
+                result = torch.median(torch.abs(tsr - center), dim=dim).values
+            result = result * scale
+            return result.item() if result.numel() == 1 else result
+        return 0.0
+
+    def visitTrimmedMeanFunc(self, ctx):
+        tsr = self._promote_to_tensor((yield ctx.expr(0))).float()
+        proportion = float((yield ctx.expr(1)))
+        if not 0 <= proportion < 0.5:
+            raise ValueError(f"{ctx.start.line}:{ctx.start.column}: trimmed_mean proportion must be in [0, 0.5)")
+        dim = self._to_int((yield ctx.expr(2)), ctx, "trimmed_mean dimension", strict=True) if len(ctx.expr()) > 2 else None
+        if dim is None:
+            values = torch.sort(tsr.flatten()).values
+            trim = math.floor(values.numel() * proportion)
+            result = values[trim:values.numel() - trim].mean()
+        else:
+            values = torch.sort(tsr, dim=dim).values
+            trim = math.floor(values.shape[dim] * proportion)
+            result = values.narrow(dim, trim, values.shape[dim] - 2 * trim).mean(dim=dim)
+        return result.item() if result.numel() == 1 else result
+
     def visitModeFunc(self, ctx):
         val = yield ctx.expr(0)
         if self._is_tensor(val):

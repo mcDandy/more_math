@@ -849,6 +849,16 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#MadFunc.
+    def visitMadFunc(self, ctx:MathExprParser.MadFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#TrimmedMeanFunc.
+    def visitTrimmedMeanFunc(self, ctx:MathExprParser.TrimmedMeanFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#ModeFunc.
     def visitModeFunc(self, ctx:MathExprParser.ModeFuncContext):
         return self.visitChildren(ctx)

@@ -13,6 +13,7 @@ from .deprecated.VideoMathNode import VideoMathNodeOLD
 from .deprecated.FloatMathNode import FloatMathNodeOLD
 
 from .FloatMathNode import FloatMathNode
+from .IntMathNode import IntMathNode
 from .ConditioningMathNode import ConditioningMathNode
 from .LatentMathNode import LatentMathNode
 from .ImageMathNode import ImageMathNode
@@ -166,6 +167,7 @@ class MoreMathExtension(ComfyExtension):
             MaskMathNodeOLD,
             FloatMathNode,
             FloatMathNodeOLD,
+            IntMathNode,
             NoiseMathNodeOLD,
             IntToFloatNode,
             FloatToIntNode,

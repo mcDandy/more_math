@@ -1376,6 +1376,42 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#NanSumFunc.
+    def enterNanSumFunc(self, ctx:MathExprParser.NanSumFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#NanSumFunc.
+    def exitNanSumFunc(self, ctx:MathExprParser.NanSumFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#NanMedianFunc.
+    def enterNanMedianFunc(self, ctx:MathExprParser.NanMedianFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#NanMedianFunc.
+    def exitNanMedianFunc(self, ctx:MathExprParser.NanMedianFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#NanMinFunc.
+    def enterNanMinFunc(self, ctx:MathExprParser.NanMinFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#NanMinFunc.
+    def exitNanMinFunc(self, ctx:MathExprParser.NanMinFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#NanMaxFunc.
+    def enterNanMaxFunc(self, ctx:MathExprParser.NanMaxFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#NanMaxFunc.
+    def exitNanMaxFunc(self, ctx:MathExprParser.NanMaxFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#StdFunc.
     def enterStdFunc(self, ctx:MathExprParser.StdFuncContext):
         pass
@@ -2066,6 +2102,15 @@ class MathExprListener(ParseTreeListener):
 
     # Exit a parse tree produced by MathExprParser#QuantileFunc.
     def exitQuantileFunc(self, ctx:MathExprParser.QuantileFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#NanQuantileFunc.
+    def enterNanQuantileFunc(self, ctx:MathExprParser.NanQuantileFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#NanQuantileFunc.
+    def exitNanQuantileFunc(self, ctx:MathExprParser.NanQuantileFuncContext):
         pass
 
 

@@ -453,6 +453,33 @@ func1:
 		*/
 	| NANMEAN LPAREN expr (COMMA expr)? RPAREN		# NanMeanFunc
 		/**
+		  nansum(x, [dims]) - computes the sum while treating NaN values as zero
+		  - x: values to add (number, list or tensor)
+		  - dims: dimension or list of dimensions to reduce (default: all elements)
+		*/
+	| NANSUM LPAREN expr (COMMA expr)? RPAREN		# NanSumFunc
+		/**
+		  nanmedian(x, [dim]) - computes the median while ignoring NaN values
+		  - x: values (list or tensor)
+		  - dim: dimension to reduce (default: all elements)
+		  - slices containing only NaNs return NaN
+		*/
+	| NANMEDIAN LPAREN expr (COMMA expr)? RPAREN	# NanMedianFunc
+		/**
+		  nanmin(x, [dim]) - computes the minimum while ignoring NaN values
+		  - x: values (list or tensor)
+		  - dim: dimension to reduce (default: all elements)
+		  - slices containing only NaNs return NaN
+		*/
+	| NANMIN LPAREN expr (COMMA expr)? RPAREN		# NanMinFunc
+		/**
+		  nanmax(x, [dim]) - computes the maximum while ignoring NaN values
+		  - x: values (list or tensor)
+		  - dim: dimension to reduce (default: all elements)
+		  - slices containing only NaNs return NaN
+		*/
+	| NANMAX LPAREN expr (COMMA expr)? RPAREN		# NanMaxFunc
+		/**
 		  std(x, [dims], [correction]) - computes standard deviation globally or along one or more dimensions
 		  - x: values (number, list or tensor)
 		  - dims: dimension or list of dimensions to reduce (default: all elements)
@@ -924,6 +951,13 @@ func2:
 		  - dim: dimension to reduce (default: all elements)
 		*/
 	| QUANTILE LPAREN expr COMMA expr (COMMA expr)? RPAREN		# QuantileFunc
+		/**
+		  nanquantile(x, q, [dim]) - computes the q-th quantile while ignoring NaN values
+		  - x: values (list or tensor)
+		  - q: quantile in the range 0..1; can be a scalar, list or tensor
+		  - dim: dimension to reduce (default: all elements)
+		*/
+	| NANQUANTILE LPAREN expr COMMA expr (COMMA expr)? RPAREN	# NanQuantileFunc
 		/**
 		  dot(x, y) - computes the dot product of x and y after flattening both to 1D. Use cross(x, y) if you need a per-vector product with the last dimension kept.
 		  - x: first tensor; flattened before multiplying
@@ -2260,6 +2294,11 @@ VAR: 'var';
 NANMEAN: 'nanmean';
 NANSTD: 'nanstd';
 NANVAR: 'nanvar';
+NANSUM: 'nansum';
+NANMEDIAN: 'nanmedian';
+NANMIN: 'nanmin';
+NANMAX: 'nanmax';
+NANQUANTILE: 'nanquantile';
 PROD: 'prod';
 ISCLOSE: 'isclose';
 ALLCLOSE: 'allclose';

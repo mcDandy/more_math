@@ -769,6 +769,26 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#NanSumFunc.
+    def visitNanSumFunc(self, ctx:MathExprParser.NanSumFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#NanMedianFunc.
+    def visitNanMedianFunc(self, ctx:MathExprParser.NanMedianFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#NanMinFunc.
+    def visitNanMinFunc(self, ctx:MathExprParser.NanMinFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#NanMaxFunc.
+    def visitNanMaxFunc(self, ctx:MathExprParser.NanMaxFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#StdFunc.
     def visitStdFunc(self, ctx:MathExprParser.StdFuncContext):
         return self.visitChildren(ctx)
@@ -1151,6 +1171,11 @@ class MathExprVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by MathExprParser#QuantileFunc.
     def visitQuantileFunc(self, ctx:MathExprParser.QuantileFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#NanQuantileFunc.
+    def visitNanQuantileFunc(self, ctx:MathExprParser.NanQuantileFuncContext):
         return self.visitChildren(ctx)
 
 

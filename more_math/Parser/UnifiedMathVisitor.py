@@ -2798,6 +2798,52 @@ class UnifiedMathVisitor(MathExprVisitor):
             return result.item() if result.numel() == 1 else result
         return val
 
+    def visitNanSumFunc(self, ctx):
+        val = (yield ctx.expr(0))
+        if self._is_tensor(val) or self._is_list(val):
+            tsr = self._promote_to_tensor(val)
+            dims = (yield ctx.expr(1)) if len(ctx.expr()) > 1 else None
+            normalized_dims = self._normalize_dims(dims, tsr.ndim, ctx, "nansum dimension") if dims is not None else None
+            dim = tuple(normalized_dims) if normalized_dims is not None else None
+            result = torch.nansum(tsr, dim=dim)
+            return result.item() if result.numel() == 1 else result
+        return 0.0 if isinstance(val, float) and math.isnan(val) else val
+
+    def visitNanMedianFunc(self, ctx):
+        val = (yield ctx.expr(0))
+        if self._is_tensor(val) or self._is_list(val):
+            tsr = self._promote_to_tensor(val).float()
+            dim = self._to_int((yield ctx.expr(1)), ctx, "nanmedian dimension", strict=True) if len(ctx.expr()) > 1 else None
+            result = torch.nanmedian(tsr, dim=dim).values if dim is not None else torch.nanmedian(tsr)
+            return result.item() if result.numel() == 1 else result
+        return val
+
+    def _nan_extreme(self, val, dim, ctx, name, maximum):
+        tsr = self._promote_to_tensor(val).float()
+        if dim is not None:
+            dim = self._to_int(dim, ctx, f"{name} dimension", strict=True)
+        missing = torch.isnan(tsr)
+        fill = -math.inf if maximum else math.inf
+        values = torch.where(missing, fill, tsr)
+        result = (torch.amax(values, dim=dim) if maximum else torch.amin(values, dim=dim))
+        has_values = (~missing).any(dim=dim)
+        result = torch.where(has_values, result, torch.full_like(result, float("nan")))
+        return result.item() if result.numel() == 1 else result
+
+    def visitNanMinFunc(self, ctx):
+        val = (yield ctx.expr(0))
+        if self._is_tensor(val) or self._is_list(val):
+            dim = (yield ctx.expr(1)) if len(ctx.expr()) > 1 else None
+            return self._nan_extreme(val, dim, ctx, "nanmin", False)
+        return val
+
+    def visitNanMaxFunc(self, ctx):
+        val = (yield ctx.expr(0))
+        if self._is_tensor(val) or self._is_list(val):
+            dim = (yield ctx.expr(1)) if len(ctx.expr()) > 1 else None
+            return self._nan_extreme(val, dim, ctx, "nanmax", True)
+        return val
+
     def _sample_statistic(self, val, dims, correction, ctx, name, operation):
         tsr = self._promote_to_tensor(val).float()
         normalized_dims = None
@@ -3041,6 +3087,17 @@ class UnifiedMathVisitor(MathExprVisitor):
         q = float(q_raw)
         q = max(0.0, min(1.0, q))
         return self._quartile_helper(val, q, dim)
+
+    def visitNanQuantileFunc(self, ctx):
+        val = self._promote_to_tensor((yield ctx.expr(0))).float()
+        q = (yield ctx.expr(1))
+        dim = self._to_int((yield ctx.expr(2)), ctx, "nanquantile dimension", strict=True) if len(ctx.expr()) > 2 else None
+        if self._is_tensor(q):
+            q = q.to(device=val.device, dtype=torch.float32).clamp(0, 1)
+        else:
+            q = torch.as_tensor(q, device=val.device, dtype=torch.float32).clamp(0, 1)
+        result = torch.nanquantile(val, q, dim=dim)
+        return result.item() if result.numel() == 1 else result
 
     def visitDotFunc(self, ctx):
         a = self._promote_to_tensor((yield ctx.expr(0)))

@@ -28,6 +28,7 @@ from more_math.ConditioningMathNode import ConditioningMathNode
 from more_math.LatentMathNode import LatentMathNode
 from more_math.ImageMathNode import ImageMathNode
 from more_math.FloatMathNode import FloatMathNode
+from more_math.IntMathNode import IntMathNode
 from more_math.AudioMathNode import AudioMathNode
 
 
@@ -159,6 +160,21 @@ def test_latent_fract():
     result_list, stack = node.execute(Expression="fract(1.5)", V={"V0": l_a}, F={}, batching=0)
     res_fract = result_list[0]["samples"]
     assert torch.allclose(res_fract, torch.full_like(res_fract, 0.5))
+
+
+# ==========================================
+# Int Math
+# ==========================================
+
+
+def test_int_math_uses_integer_and_float_inputs():
+    result, _ = IntMathNode.execute(
+        IntFunc="V0 + F0 / 2",
+        V={"V0": 3},
+        F={"F0": 2.5},
+    )
+
+    assert result == 4
 
 
 # ==========================================

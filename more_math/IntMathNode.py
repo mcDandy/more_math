@@ -17,7 +17,7 @@ class IntMathNode(io.ComfyNode):
     Inputs:
         V: Autogrow int inputs (V0, V1, ...)
         F: Autogrow float inputs (F0, F1, ...)
-        FloatFunc: String, describing math expression.
+        IntFunc: String, describing math expression.
     """
 
     @classmethod
@@ -41,9 +41,9 @@ class IntMathNode(io.ComfyNode):
                     ),
                 ),
                 io.MultiType.Input(
-                    io.String.Input("FloatFunc", default="V0", multiline=False),
+                    io.String.Input("IntFunc", default="V0", multiline=False),
                     types=[io.String, MrmthParseTree],
-                    tooltip="Expression to use on inputs",
+                    tooltip="Expression to use on integer inputs",
                 ),
                 io.Boolean.Input(
                     id="remember_stack",
@@ -66,12 +66,12 @@ class IntMathNode(io.ComfyNode):
     tooltip = cleandoc(__doc__)
 
     @classmethod
-    def check_lazy_status(cls, FloatFunc, V, F, remember_stack=False, stack=None):
+    def check_lazy_status(cls, IntFunc, V, F, remember_stack=False, stack=None):
         # remember_stack ani stack nemění lazy logiku
-        return list(checkLazyNew(FloatFunc, V, F, original_input_keys=True))
+        return list(checkLazyNew(IntFunc, V, F, original_input_keys=True))
 
     @classmethod
-    def execute(cls, FloatFunc, V, F, remember_stack=False, stack=None):
+    def execute(cls, IntFunc, V, F, remember_stack=False, stack=None):
         work_stack = {} if stack is None else (stack if remember_stack else copy.deepcopy(stack))
 
         variables = {}
@@ -100,17 +100,17 @@ class IntMathNode(io.ComfyNode):
             variables["Vcnt"] = float(v_cnt)
             variables["V_count"] = float(v_cnt)
 
-        f_stacked, f_cnt = get_f_variable(variables, prefix="F")
+        f_stacked, f_cnt = get_f_variable(variables)
         if f_stacked is not None:
             variables["F"] = f_stacked
             variables["Fcnt"] = float(f_cnt)
             variables["F_count"] = float(f_cnt)
 
         tree = None
-        if isinstance(FloatFunc, str):
-            tree = parse_expr(FloatFunc)
+        if isinstance(IntFunc, str):
+            tree = parse_expr(IntFunc)
         else:
-            tree = FloatFunc
+            tree = IntFunc
         # scalar execution
         visitor = UnifiedMathVisitor(variables, [1], state_storage=work_stack)
         result = visitor.visit(tree)

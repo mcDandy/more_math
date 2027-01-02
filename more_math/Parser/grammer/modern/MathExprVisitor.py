@@ -764,13 +764,28 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#NanMeanFunc.
+    def visitNanMeanFunc(self, ctx:MathExprParser.NanMeanFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#StdFunc.
     def visitStdFunc(self, ctx:MathExprParser.StdFuncContext):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#NanStdFunc.
+    def visitNanStdFunc(self, ctx:MathExprParser.NanStdFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#VarFunc.
     def visitVarFunc(self, ctx:MathExprParser.VarFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#NanVarFunc.
+    def visitNanVarFunc(self, ctx:MathExprParser.NanVarFuncContext):
         return self.visitChildren(ctx)
 
 

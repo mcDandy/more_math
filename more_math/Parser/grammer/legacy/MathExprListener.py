@@ -1367,6 +1367,15 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#NanMeanFunc.
+    def enterNanMeanFunc(self, ctx:MathExprParser.NanMeanFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#NanMeanFunc.
+    def exitNanMeanFunc(self, ctx:MathExprParser.NanMeanFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#StdFunc.
     def enterStdFunc(self, ctx:MathExprParser.StdFuncContext):
         pass
@@ -1376,12 +1385,30 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#NanStdFunc.
+    def enterNanStdFunc(self, ctx:MathExprParser.NanStdFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#NanStdFunc.
+    def exitNanStdFunc(self, ctx:MathExprParser.NanStdFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#VarFunc.
     def enterVarFunc(self, ctx:MathExprParser.VarFuncContext):
         pass
 
     # Exit a parse tree produced by MathExprParser#VarFunc.
     def exitVarFunc(self, ctx:MathExprParser.VarFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#NanVarFunc.
+    def enterNanVarFunc(self, ctx:MathExprParser.NanVarFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#NanVarFunc.
+    def exitNanVarFunc(self, ctx:MathExprParser.NanVarFuncContext):
         pass
 
 

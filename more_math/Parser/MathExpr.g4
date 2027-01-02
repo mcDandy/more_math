@@ -447,6 +447,12 @@ func1:
 		*/
 	| MEAN LPAREN expr (COMMA expr)? RPAREN		# MeanFunc
 		/**
+		  nanmean(x, [dims]) - computes the arithmetic mean while ignoring NaN values
+		  - x: values to average (number, list or tensor)
+		  - dims: dimension or list of dimensions to reduce (default: all elements)
+		*/
+	| NANMEAN LPAREN expr (COMMA expr)? RPAREN		# NanMeanFunc
+		/**
 		  std(x, [dims], [correction]) - computes standard deviation globally or along one or more dimensions
 		  - x: values (number, list or tensor)
 		  - dims: dimension or list of dimensions to reduce (default: all elements)
@@ -454,12 +460,26 @@ func1:
 		*/
 	| STD LPAREN expr (COMMA expr (COMMA expr)?)? RPAREN		# StdFunc
 		/**
+		  nanstd(x, [dims], [correction]) - computes standard deviation while ignoring NaN values
+		  - x: values (number, list or tensor)
+		  - dims: dimension or list of dimensions to reduce (default: all elements)
+		  - correction: value subtracted from the non-NaN sample count (default: 1; use 0 for population standard deviation)
+		*/
+	| NANSTD LPAREN expr (COMMA expr (COMMA expr)?)? RPAREN	# NanStdFunc
+		/**
 		  var(x, [dims], [correction]) - computes variance globally or along one or more dimensions
 		  - x: values (number, list or tensor)
 		  - dims: dimension or list of dimensions to reduce (default: all elements)
 		  - correction: value subtracted from the sample count when estimating variance (default: 1 for sample variance; use 0 for population variance)
 		*/
 	| VAR LPAREN expr (COMMA expr (COMMA expr)?)? RPAREN		# VarFunc
+		/**
+		  nanvar(x, [dims], [correction]) - computes variance while ignoring NaN values
+		  - x: values (number, list or tensor)
+		  - dims: dimension or list of dimensions to reduce (default: all elements)
+		  - correction: value subtracted from the non-NaN sample count (default: 1; use 0 for population variance)
+		*/
+	| NANVAR LPAREN expr (COMMA expr (COMMA expr)?)? RPAREN	# NanVarFunc
 		/**
 		  prod(x, [dims]) - computes the product of elements of x globally or along one or more dimensions
 		  - x: values to multiply (number, list or tensor)
@@ -2237,6 +2257,9 @@ SUM: 'sum';
 MEAN: 'mean';
 STD: 'std';
 VAR: 'var';
+NANMEAN: 'nanmean';
+NANSTD: 'nanstd';
+NANVAR: 'nanvar';
 PROD: 'prod';
 ISCLOSE: 'isclose';
 ALLCLOSE: 'allclose';

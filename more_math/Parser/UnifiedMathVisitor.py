@@ -2787,6 +2787,17 @@ class UnifiedMathVisitor(MathExprVisitor):
                 return res.item() if self._is_tensor(res) and res.numel() == 1 else res
         return self._reduction_op(val, lambda x: torch.mean(x.float()), lambda x: sum(x) / len(x) if x else 0.0)
 
+    def visitNanMeanFunc(self, ctx):
+        val = (yield ctx.expr(0))
+        if self._is_tensor(val) or self._is_list(val):
+            tsr = self._promote_to_tensor(val).float()
+            dims = (yield ctx.expr(1)) if len(ctx.expr()) > 1 else None
+            normalized_dims = self._normalize_dims(dims, tsr.ndim, ctx, "nanmean dimension") if dims is not None else None
+            dim = tuple(normalized_dims) if normalized_dims is not None else None
+            result = torch.nanmean(tsr, dim=dim)
+            return result.item() if result.numel() == 1 else result
+        return val
+
     def _sample_statistic(self, val, dims, correction, ctx, name, operation):
         tsr = self._promote_to_tensor(val).float()
         normalized_dims = None
@@ -2820,6 +2831,37 @@ class UnifiedMathVisitor(MathExprVisitor):
             dims = (yield ctx.expr(1)) if len(ctx.expr()) > 1 else None
             correction = self._to_int((yield ctx.expr(2)), ctx, "var correction", strict=True) if len(ctx.expr()) > 2 else 1
             return self._sample_statistic(val, dims, correction, ctx, "var", torch.var)
+        return 0.0
+
+    def _nan_statistic(self, val, dims, correction, ctx, name, standard_deviation):
+        tsr = self._promote_to_tensor(val).float()
+        normalized_dims = self._normalize_dims(dims, tsr.ndim, ctx, f"{name} dimension") if dims is not None else None
+        dim = tuple(normalized_dims) if normalized_dims is not None else None
+        valid = ~torch.isnan(tsr)
+        count = valid.sum(dim=dim)
+        mean = torch.nanmean(tsr, dim=dim, keepdim=True)
+        centered = torch.where(valid, tsr - mean, 0.0)
+        squared_sum = centered.square().sum(dim=dim)
+        denominator = count - correction
+        result = torch.where(denominator > 0, squared_sum / denominator, torch.full_like(squared_sum, float("nan")))
+        if standard_deviation:
+            result = torch.sqrt(result)
+        return result.item() if result.numel() == 1 else result
+
+    def visitNanStdFunc(self, ctx):
+        val = (yield ctx.expr(0))
+        if self._is_tensor(val) or self._is_list(val):
+            dims = (yield ctx.expr(1)) if len(ctx.expr()) > 1 else None
+            correction = self._to_int((yield ctx.expr(2)), ctx, "nanstd correction", strict=True) if len(ctx.expr()) > 2 else 1
+            return self._nan_statistic(val, dims, correction, ctx, "nanstd", True)
+        return 0.0
+
+    def visitNanVarFunc(self, ctx):
+        val = (yield ctx.expr(0))
+        if self._is_tensor(val) or self._is_list(val):
+            dims = (yield ctx.expr(1)) if len(ctx.expr()) > 1 else None
+            correction = self._to_int((yield ctx.expr(2)), ctx, "nanvar correction", strict=True) if len(ctx.expr()) > 2 else 1
+            return self._nan_statistic(val, dims, correction, ctx, "nanvar", False)
         return 0.0
 
     def visitCountFunc(self, ctx):

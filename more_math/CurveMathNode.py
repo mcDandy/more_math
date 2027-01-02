@@ -6,7 +6,7 @@ import torch
 from comfy_api.input import CurveInput, LinearCurve, MonotoneCubicCurve
 from comfy_api.latest import io
 
-from .helper_functions import generate_dim_variables, set_f_variables, set_v_variables, normalize_to_common_shape, parse_expr
+from .helper_functions import generate_dim_variables, set_f_variables, set_v_variables, get_metadata_variables, normalize_to_common_shape, parse_expr
 from .ParseTree import MrmthParseTree
 from .Parser.Func import FunctionValue, NativeFunction
 from .Parser.UnifiedMathVisitor import UnifiedMathVisitor
@@ -34,12 +34,25 @@ def _zero_function(x):
     return 0.0
 
 
-def _curve_function_variables(curves, F, x):
+def _curve_metadata(curves):
+    field_variables = {}
+    for key, curve in curves.items():
+        metadata = {
+            "points": _curve_points(curve),
+            "interpolation": _interpolation_name(curve),
+        }
+        field_variables.update(get_metadata_variables(key, metadata))
+    return field_variables
+
+
+def _curve_function_variables(curves, F, x, field_variables=None):
     variables = generate_dim_variables(x)
     variables.update({
         key: _curve_function(key, curve)
         for key, curve in curves.items()
     })
+    if field_variables:
+        variables.update(field_variables)
 
     zero = NativeFunction(1, _zero_function)
     aliases = ("a", "b", "c", "d")
@@ -62,8 +75,10 @@ def _curve_function_variables(curves, F, x):
     return variables
 
 
-def _variables(V, F, x=None):
+def _variables(V, F, x=None, field_variables=None):
     variables = dict(V) | generate_dim_variables(V["V0"])
+    if field_variables:
+        variables.update(field_variables)
     aliases = ("a", "b", "c", "d")
     zero = torch.zeros_like(V["V0"])
     for index, alias in enumerate(aliases):
@@ -83,9 +98,9 @@ def _variables(V, F, x=None):
     return variables
 
 
-def _visit_expression(expression, V, F, shape, stack, x=None):
+def _visit_expression(expression, V, F, shape, stack, x=None, field_variables=None):
     tree = parse_expr(expression) if isinstance(expression, str) else expression
-    variables = _variables(V, F, x)
+    variables = _variables(V, F, x, field_variables)
     return UnifiedMathVisitor(variables, shape, torch.device("cpu"), state_storage=stack).visit(tree)
 
 
@@ -127,13 +142,14 @@ def _result_tensor(result, shape, name):
 class CurveFunctionExecutor(CurveInput):
     """Curve whose values are produced by evaluating an expression over its input curves."""
 
-    def __init__(self, curves, control_points, expression, F, stack, interpolation):
+    def __init__(self, curves, control_points, expression, F, stack, interpolation, field_variables=None):
         self.curves = curves
         self.control_points = control_points
         self.expression = expression
         self.F = F
         self.stack = stack
         self.interpolation = interpolation
+        self.field_variables = _curve_metadata(curves) if field_variables is None else field_variables
 
     @property
     def points(self):
@@ -167,6 +183,7 @@ class CurveFunctionExecutor(CurveInput):
             x_tensor.shape,
             self.stack,
             x_tensor,
+            self.field_variables,
         )
         result = _result_tensor(result, x_tensor.shape, "Curve function expression").numpy()
         return result.reshape(xs.shape)
@@ -184,7 +201,7 @@ class CurveObjectMathExecutor(CurveFunctionExecutor):
         x_tensor = torch.tensor(flat_xs, dtype=torch.float64, device="cpu")
         tree = parse_expr(self.expression) if isinstance(self.expression, str) else self.expression
         visitor = UnifiedMathVisitor(
-            _curve_function_variables(self.curves, self.F, x_tensor),
+            _curve_function_variables(self.curves, self.F, x_tensor, self.field_variables),
             x_tensor.shape,
             torch.device("cpu"),
             state_storage=self.stack,
@@ -296,6 +313,7 @@ class CurveMathNode(io.ComfyNode):
                 F,
                 work_stack,
                 _interpolation_name(curves["V0"]),
+                _curve_metadata(curves),
             )
             return (output_curve, work_stack)
         if mode_name != "decomposed":
@@ -305,6 +323,7 @@ class CurveMathNode(io.ComfyNode):
         function_expression = mode["function_expression"]
         length_mismatch = mode["length_mismatch"]
         points = {key: _curve_points(curve) for key, curve in curves.items()}
+        initial_field_variables = _curve_metadata(curves)
         original_v0_points = points["V0"]
         if length_mismatch == "error":
             reference_count = points["V0"].shape[0]
@@ -331,6 +350,7 @@ class CurveMathNode(io.ComfyNode):
             points["V0"].shape,
             work_stack,
             points["V0"][:, :1],
+            initial_field_variables,
         )
         result = torch.as_tensor(result, dtype=torch.float64, device="cpu")
         if result.ndim != 2 or result.shape[1] != 2:
@@ -345,5 +365,6 @@ class CurveMathNode(io.ComfyNode):
             F,
             work_stack,
             _interpolation_name(curves["V0"]),
+            _curve_metadata(curves) if not torch.equal(result, original_v0_points) else initial_field_variables,
         )
         return (output_curve, work_stack)

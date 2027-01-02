@@ -141,6 +141,7 @@ class AudioMathNode(io.ComfyNode):
         for key in tensor_keys:
             variables.update(get_metadata_variables(key, working_V[key]))
             variables[f"{key}_waveform"] = V_norm_waveforms[key]
+            variables[f"{key}_sample_rate"] = sample_rates[f"{key}sr"]
 
         set_v_variables(variables, V_norm_waveforms)
         set_f_variables(variables, F)

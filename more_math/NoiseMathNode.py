@@ -1,4 +1,4 @@
-from .helper_functions import generate_dim_variables, as_tensor, parse_expr, getIndexTensorAlongDim, make_zero_like, set_v_variables, set_f_variables, checkLazyNew
+from .helper_functions import generate_dim_variables, as_tensor, parse_expr, getIndexTensorAlongDim, make_zero_like, set_v_variables, set_f_variables, checkLazyNew, get_metadata_variables
 from comfy_api.latest import io
 import torch
 from .Parser.UnifiedMathVisitor import UnifiedMathVisitor
@@ -119,6 +119,12 @@ class NoiseExecutor:
 
         set_v_variables(variables, vals)
         set_f_variables(variables, self.F)
+
+        variables.update(get_metadata_variables("input_latent", input_latent))
+        variables["input_latent_samples"] = samples
+        for v_name, noise in self.V.items():
+            if noise is not None and hasattr(noise, "seed"):
+                variables.update(get_metadata_variables(v_name, {"seed": noise.seed}))
 
         if time_dim is not None:
             F = getIndexTensorAlongDim(samples, time_dim)

@@ -1144,6 +1144,49 @@ def test_lazy_check_maps_named_fields_to_their_input():
     ) == {"V.V0"}
 
 
+def test_curve_math_exposes_metadata_fields():
+    curve = CurveInput.from_raw({"points": [(0.0, 0.0), (1.0, 2.0)], "interpolation": "linear"})
+    decomposed, _ = _curve_math(
+        {"V0": curve},
+        {},
+        'V0 * (V0_interpolation == "linear" ? 2 : 1)',
+        'V0_metadata["interpolation"] == "linear" ? V0_points[1][1] : 0',
+    )
+    assert decomposed.interp(0.5) == pytest.approx(4.0)
+
+    fn_curve, _ = CurveMathNode.execute(
+        V={"V0": curve},
+        F={},
+        mode={"mode": "function", "expression": 'V0_interpolation == "linear" ? V0_points[1][1] : 0'},
+    )
+    assert fn_curve.interp(0.5) == pytest.approx(2.0)
+
+
+def test_noise_math_exposes_input_latent_and_seed_fields():
+    from more_math.NoiseMathNode import NoiseMathNode
+
+    class MockNoise:
+        def __init__(self, seed, value):
+            self.seed = seed
+            self.value = value
+
+        def generate_noise(self, input_latent):
+            return torch.full_like(input_latent["samples"], self.value)
+
+    latent = {
+        "samples": torch.ones((1, 2, 2, 2)),
+        "noise_mask": torch.full((1, 2, 2, 2), 3.0),
+        "batch_index": [4],
+    }
+    executor, _ = NoiseMathNode.execute(
+        Noise='V0_seed + V0_metadata["seed"] + input_latent_noise_mask + input_latent_metadata["batch_index"][0] + input_latent_samples',
+        V={"V0": MockNoise(5, 0.0)},
+        F={},
+    )
+    result = executor.generate_noise(latent)
+    assert torch.equal(result, torch.full((1, 2, 2, 2), 18.0))
+
+
 def test_unconnected_stack_is_not_shared_between_runs():
     FloatMathNode.execute("stack_push(0, 1)", {"V0": 0.0}, remember_stack=True)
     _, stack = FloatMathNode.execute("stack_push(0, 1)", {"V0": 0.0}, remember_stack=True)

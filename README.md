@@ -532,12 +532,12 @@ ___
    - `Fcnt` or `F_count`: number of float inputs
    - `Vcnt` or `V_count`: number of value inputs
    - `depth`: Current recursion depth (0 at top level)
- - **Fields on structured inputs** (LATENT, CONDITIONING, AUDIO, VIDEO):
+ - **Fields on structured inputs** (LATENT, CONDITIONING, AUDIO, VIDEO, MODEL, VAE, CLIP, LORA, NOISE, GUIDER, CURVE):
    - For each connected input `V{N}`, string-keyed fields whose names match `[A-Za-z_][A-Za-z0-9_]*` are available as `V{N}_{field}`. Names are case-sensitive; a missing field is an undefined variable.
    - Fields are scoped to their input: `V0_scale` reads only `V0`, even if `V1` also has a `scale` field.
    - `V{N}_metadata` is the whole input mapping. For VIDEO, this is the component mapping; the video's nested metadata is `V{N}_metadata["metadata"]`.
    - Use bracket indexing for nested values or keys that are not valid field names, for example `V0_metadata["settings"]["gain"]`. `keys()` also works, e.g. `length(keys(V0_metadata))`.
-   - Other input types do not expose mapping fields or `V{N}_metadata`.
+   - Other input types (`IMAGE`, `MASK`, `SIGMAS`, `FLOAT`, `STRING`) do not expose mapping fields or `V{N}_metadata`.
  - **common inputs** (legacy):
    - `a`, `b`, `c`, `d`
  - **Extra floats** (legacy):
@@ -557,13 +557,13 @@ ___
    - `T` or `batch_count` - number of batches
    - `N` or `channel_count` - channel count
  - **LATENT**
-   - `V{N}` and `V{N}_samples` refer to that input's sample tensor.
+   - `V{N}` and `V{N}_samples` refer to that input's sample tensor (`samples` is always present in ComfyUI latents).
    - Other latent-dictionary fields are available by name when present, such as `V{N}_noise_mask` and `V{N}_batch_index`; `V{N}_metadata` gives the full dictionary.
    - The expression result replaces `samples` in the output latent. Other latent fields come from the first connected input.
    - `V{N}_{M}` refers to component `M` of a nested tensor input; for example, `V0_1` is its second component.
  - **CONDITIONING**
    - `V{N}` is the conditioning tensor in the main expression and keeps its existing meaning (pooled output) in the pooled-output expression.
-   - `V{N}_tensor` names the conditioning tensor in either expression. `V{N}_pooled_output` is available in either expression only when that input has one.
+   - `V{N}_tensor` names the conditioning tensor in either expression. `V{N}_pooled_output` is available in either expression only when that input has a non-`None` pooled output.
    - `V{N}_metadata` is the metadata dictionary from the input's first conditioning segment. Its fields, such as `attention_mask`, are also available as `V{N}_{field}`.
    - If no input has a pooled output, the pooled-output expression is skipped and the result's `pooled_output` is zero.
  - **MODEL, VAE, CLIP**:
@@ -571,6 +571,11 @@ ___
    - `K` or `key` - name of current layer. For example, `proj_out.bias`, `diffusion_model.blocks.5.attn.out_proj.weight` or `txtfusion.layerwise_blocks.0.prenorm.scale`.
    - `L` or `layer` - index of current layer
    - `LC` or `layer_count` - number of layers
+   - Patcher dictionaries exposed on each input `V{N}` (in both autogrow and dict mode), and collected in `V{N}_metadata`:
+     - Always present on ComfyUI `ModelPatcher`: `V{N}_model_options`, `V{N}_patches`, `V{N}_object_patches`, `V{N}_weight_wrapper_patches`, `V{N}_attachments`.
+ - **LORA**:
+   - Same `K`/`key`, `L`/`layer`, `LC`/`layer_count` variables as MODEL/VAE/CLIP in autogrow mode (no `V{N}_d`, since LoRA tensors are already deltas).
+   - `V{N}_metadata` exposes the raw LoRA dictionary in both autogrow mode and dict mode (for example reading a sibling key via `V0_metadata["...alpha"]` or inspecting `keys(V0_metadata)`). Valid identifier keys are also available as `V{N}_{field}`.
  - **IMAGE KERNEL**: in `conv`/`convolution` or `ezconv`/`ezconvolution` function kernel input
    - `kX`, `kY`, `kZ` (also lowercase `kx`, `ky`, `kz`) - position in kernel, centered at `0.0`; `kZ`/`kz` is only set for 3D kernels
    - `kW`, `kernel_width` - kernel width
@@ -584,7 +589,7 @@ ___
    - `S` or `sample` - current sample
    - `T` or `sample_count` - audio length in samples
    - `R` or `sample_rate` - sample rate used for the output (from the first connected input)
-   - `V{N}sr` and `V{N}_sample_rate` - sample rate of input `V{N}`.
+   - `V{N}sr` and `V{N}_sample_rate` - sample rate of input `V{N}` (defaults to `44100` if omitted in the audio dict).
    - `V{N}_waveform` - the normalized waveform used by the current expression; this is also `V{N}`.
    - `V{N}_metadata` exposes the complete audio dictionary, including any additional fields.
    - The output contains only `waveform` and `sample_rate`; other input fields can be read in the expression but are not copied to the output.
@@ -594,11 +599,13 @@ ___
    - `V{N}_images` is the normalized frame tensor used by the visual expression; it is also `V{N}` there.
    - `V{N}_audio` is the input audio mapping in the visual expression and the normalized waveform in the sound expression.
    - `V{N}sr` is the sample rate of input `V{N}`. `V{N}_frame_rate` is its frame rate as a number, including when the source stores a fraction.
-   - `V{N}_metadata` exposes the video component mapping, including fields such as `alpha`; the video's own metadata dictionary is `V{N}_metadata["metadata"]`.
+   - `V{N}_metadata` exposes the video component mapping (`images`, `frame_rate`, `audio`, `metadata`, `alpha`); the video's own metadata dictionary is `V{N}_metadata["metadata"]`.
    - The output uses the computed frames and waveform, with frame rate and metadata from the first input used by the expressions. Other component fields can be read but are not copied to the output.
  - **NOISE**
    - refer to `IMAGE and LATENT` for most variables
-   - `I` or `input_latent` - latent used as input to generate noise
+   - `I`, `input_latent`, and `input_latent_samples` - latent sample tensor used as input to generate noise
+   - `input_latent_metadata` - the complete input latent dictionary; its valid-identifier fields (such as `input_latent_noise_mask` and `input_latent_batch_index`) are also available as `input_latent_{field}`.
+   - `V{N}_seed` and `V{N}_metadata` (`{"seed": ...}`) - seed of input noise generator `V{N}` (always present on ComfyUI noise objects).
  - **GUIDER**
    - refer to `IMAGE and LATENT`
    - `sigma` - current sigma value
@@ -606,6 +613,13 @@ ___
    - `steps` - total number of sampling steps
    - `current_step` - current step index, `0..steps`
    - `sample` - tensor input to guider or output from sampling
+   - `model_options` - runtime `model_options` dict passed to the guider call (in the per-step expression).
+   - `V{N}_metadata` and matching `V{N}_{field}` variables (available in both expressions without invoking the guider):
+     - Always present on ComfyUI `CFGGuider`: `V{N}_cfg`, `V{N}_model_options`, `V{N}_original_conds`.
+     - Present during sampling when attached: `V{N}_conds`.
+ - **CURVE**
+   - In both `decomposed` and `function` modes, each curve `V{N}` always exposes `V{N}_points` (`[N, 2]` control-point tensor), `V{N}_interpolation` (e.g. `"linear"` or `"monotone_cubic"`), and `V{N}_metadata` (`{"points": ..., "interpolation": ...}`).
+   - In `decomposed` mode, `function_expression` sees the updated `V0_points` / `V0_metadata` if `points_expression` modified `V0`.
 
 ## Selective Guider Math (runtime hooks)
 

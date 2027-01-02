@@ -1,3 +1,4 @@
+import pytest
 import torch
 from more_math.ConditioningMathNode import ConditioningMathNode
 
@@ -82,9 +83,22 @@ def test_conditioning_pooled_output_defaults_to_zero():
     assert torch.equal(result_tensor, torch.ones((1, 2, 3)))
     assert torch.equal(result_metadata["pooled_output"], torch.zeros([1]))
 
+def test_conditioning_none_pooled_output_is_not_exposed():
+    conditioning = [(torch.ones((1, 2, 3)), {"pooled_output": None, "scale": 2.0})]
+
+    with pytest.raises(ValueError, match="Variable 'V0_pooled_output' not found"):
+        ConditioningMathNode.execute(
+            V={"V0": conditioning},
+            F={},
+            Expression="V0_pooled_output",
+            Expression_pi="V0",
+            use_compute_device=False,
+        )
+
 if __name__ == "__main__":
     test_conditioning_token_mismatch_padding()
     test_conditioning_node_reads_named_fields()
     test_conditioning_tensor_is_named_in_pooled_output_expression()
     test_conditioning_pooled_output_defaults_to_zero()
+    test_conditioning_none_pooled_output_is_not_exposed()
     print("Test passed!")

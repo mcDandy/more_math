@@ -1,4 +1,4 @@
-from .helper_functions import generate_dim_variables, parse_expr, as_tensor, set_f_variables, get_tensor_device, LazyVariableDict, make_lazy, lazy_v_variables, needed_input_names, union_keys, const_f_variables, LEGACY_ALIASES
+from .helper_functions import generate_dim_variables, parse_expr, as_tensor, set_f_variables, get_tensor_device, get_metadata_variables, LazyVariableDict, make_lazy, lazy_v_variables, needed_input_names, union_keys, const_f_variables, LEGACY_ALIASES
 from .Parser.UnifiedMathVisitor import MathDict, ChangeTrackingDict, UnifiedMathVisitor
 import comfy
 import comfy.model_management
@@ -6,6 +6,16 @@ import comfy.model_patcher
 import comfy.lora
 import comfy.utils
 import torch
+
+
+def _patcher_metadata(obj):
+    patcher = _get_model_patcher(obj) or obj
+    fields = {}
+    for name in ("model_options", "patches", "object_patches", "weight_wrapper_patches", "attachments"):
+        value = getattr(patcher, name, None)
+        if isinstance(value, dict):
+            fields[name] = value
+    return fields
 
 
 def _get_model_patcher(obj):
@@ -188,6 +198,12 @@ def calculate_patches_autogrow(Expr, V, F, pbar=None, mapping=None, stack=None, 
 
     tiled_keys = {v_name: list(sd.keys()) for v_name, sd in current_state_dicts.items()} if length_mismatch == "tile" else {}
 
+    field_variables = {}
+    for v_name in needed_v_names:
+        v_val = V.get(v_name)
+        if v_val is not None:
+            field_variables.update(get_metadata_variables(v_name, _patcher_metadata(v_val)))
+
     layer_count = len(all_keys_list)
 
     for layer_idx, key in enumerate(all_keys_list):
@@ -195,6 +211,7 @@ def calculate_patches_autogrow(Expr, V, F, pbar=None, mapping=None, stack=None, 
         variables = LazyVariableDict(const_f_vars)
         # Also populate mapped aliases for F (w, x, y, z)
         variables.update(const_f_alias_vars)
+        variables.update(field_variables)
 
         variables["L"] = float(layer_idx)
         variables["layer"] = float(layer_idx)
@@ -444,6 +461,8 @@ def calculate_patches_dict_mode(Expr, V, F, pbar=None, mapping=None, stack=None,
 
     for name in needed_v_names:
         variables[name] = weight_dict(name)
+        if V.get(name) is not None:
+            variables.update(get_metadata_variables(name, _patcher_metadata(V[name])))
 
     for alias, target in mapping.items():
         if target in variables:

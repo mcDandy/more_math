@@ -16,21 +16,18 @@ def _get_video_components(video):
     raise TypeError(f"Unsupported video input type: {type(video).__name__}")
 
 
-def _get_video_tensor(video):
-    components = _get_video_components(video)
+def _get_video_tensor(components):
     return components["images"] if isinstance(components, dict) else components.images
 
 
-def _get_video_audio(video):
-    components = _get_video_components(video)
+def _get_video_audio(components):
     audio = components.get("audio") if isinstance(components, dict) else components.audio
     if audio is None:
         return None
     return audio["waveform"] if isinstance(audio, dict) else audio.waveform
 
 
-def _get_video_sample_rate(video):
-    components = _get_video_components(video)
+def _get_video_sample_rate(components):
     audio = components.get("audio") if isinstance(components, dict) else components.audio
     if isinstance(audio, dict):
         return audio.get("sample_rate", 44100)
@@ -39,9 +36,8 @@ def _get_video_sample_rate(video):
     return 44100
 
 
-def _get_video_metadata(video):
+def _get_video_metadata(components):
     # Loaded videos report frame_rate as a Fraction, which the expression math cannot use.
-    components = _get_video_components(video)
     if dataclasses.is_dataclass(components):
         fields = {field.name: getattr(components, field.name) for field in dataclasses.fields(components)}
     else:
@@ -51,8 +47,7 @@ def _get_video_metadata(video):
     return fields
 
 
-def _build_video_output(images, waveform, sample_rate, source_video):
-    components = _get_video_components(source_video)
+def _build_video_output(images, waveform, sample_rate, components):
     metadata = components.get("metadata") if isinstance(components, dict) else components.metadata
     frame_rate = components.get("frame_rate") if isinstance(components, dict) else components.frame_rate
     audio = {"waveform": waveform, "sample_rate": sample_rate} if waveform is not None else None
@@ -126,13 +121,19 @@ class VideoMathNode(io.ComfyNode):
         if not needed_tensor_keys:
             needed_tensor_keys = tensor_keys
 
-        tensors = [_get_video_tensor(V[k]) for k in needed_tensor_keys]
+        raw_components = {k: _get_video_components(V[k]) for k in needed_tensor_keys}
+        tensors = [_get_video_tensor(raw_components[k]) for k in needed_tensor_keys]
         original_device = get_tensor_device(tensors[0])
         compute_device = comfy.model_management.get_torch_device() if use_compute_device else original_device
         working_V = move_to_device(V, compute_device) if compute_device is not None and compute_device != original_device else V
+        working_components = {
+            k: raw_components[k] if working_V[k] is V[k] else _get_video_components(working_V[k])
+            for k in needed_tensor_keys
+        }
+        video_metadata = {k: _get_video_metadata(working_components[k]) for k in needed_tensor_keys}
 
         # Normalize all tensors together to find the common target shape
-        tensors = [_get_video_tensor(working_V[k]) for k in needed_tensor_keys]
+        tensors = [_get_video_tensor(working_components[k]) for k in needed_tensor_keys]
         normalized_tensors = normalize_to_common_shape(*tensors, mode=length_mismatch)
         V_norm = dict(zip(needed_tensor_keys, normalized_tensors))
 
@@ -140,7 +141,7 @@ class VideoMathNode(io.ComfyNode):
         ref_tensor = normalized_tensors[0]
         common_shape = ref_tensor.shape
         stack = copy.deepcopy(stack) if stack is not None else {}
-        sample_rates = {k + "sr": _get_video_sample_rate(V[k]) for k in needed_tensor_keys}
+        sample_rates = {k + "sr": _get_video_sample_rate(raw_components[k]) for k in needed_tensor_keys}
 
         # Setup legacy variables a, b, c, d
         ae = V_norm.get("V0", make_zero_like(ref_tensor))
@@ -153,8 +154,11 @@ class VideoMathNode(io.ComfyNode):
 
         if(length_mismatch == "error"):
             for name, video in V.items():
-                if video is not None and _get_video_tensor(video).shape[0] != common_shape[0]:
-                    raise ValueError(f"Input '{name}' has shape {_get_video_tensor(video).shape[0]}, expected {common_shape[0]} to match input.")
+                if video is not None:
+                    comp = raw_components[name] if name in raw_components else _get_video_components(video)
+                    frame_count = _get_video_tensor(comp).shape[0]
+                    if frame_count != common_shape[0]:
+                        raise ValueError(f"Input '{name}' has shape {frame_count}, expected {common_shape[0]} to match input.")
 
         variables = LazyVariableDict({
             "a": ae, "b": be, "c": ce, "d": de,
@@ -181,8 +185,7 @@ class VideoMathNode(io.ComfyNode):
         for v_name, v_tensor in V_norm.items():
             variables[v_name] = (lambda t=v_tensor: t)
             variables[v_name].is_lazy_var = True
-            components = _get_video_metadata(working_V[v_name])
-            variables.update(get_metadata_variables(v_name, components))
+            variables.update(get_metadata_variables(v_name, video_metadata[v_name]))
             variables[f"{v_name}_images"] = v_tensor
 
         def lazy_v_stack():
@@ -211,7 +214,7 @@ class VideoMathNode(io.ComfyNode):
 
         waveforms = {}
         for k in needed_tensor_keys:
-            waveform = _get_video_audio(working_V[k])
+            waveform = _get_video_audio(working_components[k])
             if waveform is None:
                 raise ValueError(f"Input '{k}' does not contain audio data.")
             waveforms[k] = waveform
@@ -222,7 +225,7 @@ class VideoMathNode(io.ComfyNode):
 
         ref_waveform = normalized_waveforms[0]
         common_shape = ref_waveform.shape
-        sample_rate = _get_video_sample_rate(V[needed_tensor_keys[0]])
+        sample_rate = _get_video_sample_rate(raw_components[needed_tensor_keys[0]])
 
         if(length_mismatch == "error"):
             for name in needed_tensor_keys:
@@ -259,7 +262,7 @@ class VideoMathNode(io.ComfyNode):
         for v_name, v_tensor in V_norm_waveforms.items():
             variables[v_name] = (lambda t=v_tensor: t)
             variables[v_name].is_lazy_var = True
-            variables.update(get_metadata_variables(v_name, _get_video_metadata(working_V[v_name])))
+            variables.update(get_metadata_variables(v_name, video_metadata[v_name]))
             variables[f"{v_name}_audio"] = v_tensor
 
         def lazy_v_stack():
@@ -285,4 +288,4 @@ class VideoMathNode(io.ComfyNode):
         result_waveform = move_to_device(result_waveform, original_device)
         result_video = move_to_device(result_video, original_device)
 
-        return (_build_video_output(result_video, result_waveform, sample_rate, V[needed_tensor_keys[0]]), stack)
+        return (_build_video_output(result_video, result_waveform, sample_rate, raw_components[needed_tensor_keys[0]]), stack)

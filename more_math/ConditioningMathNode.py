@@ -1,5 +1,5 @@
 import torch
-from .helper_functions import checkLazyNew, generate_dim_variables, parse_expr, getIndexTensorAlongDim, as_tensor, normalize_to_common_shape, make_zero_like, set_v_variables, set_f_variables, get_field_variables, get_tensor_device, move_to_device
+from .helper_functions import checkLazyNew, generate_dim_variables, parse_expr, getIndexTensorAlongDim, as_tensor, normalize_to_common_shape, make_zero_like, set_v_variables, set_f_variables, get_metadata_variables, get_tensor_device, move_to_device
 from .Parser.UnifiedMathVisitor import UnifiedMathVisitor
 from comfy_api.latest import io
 import comfy
@@ -132,9 +132,11 @@ class ConditioningMathNode(io.ComfyNode):
         field_variables = {}
         for key in needed_tensor_keys:
             metadata = working_V[key][0][1]
-            field_variables.update(get_field_variables(key, metadata))
-            field_variables[f"{key}_metadata"] = metadata
-        field_variables.update({f"{key}_pooled_output": value for key, value in V_norm_pooled.items()})
+            field_variables.update(get_metadata_variables(key, metadata))
+            if key in V_norm_pooled:
+                field_variables[f"{key}_pooled_output"] = V_norm_pooled[key]
+            else:
+                field_variables.pop(f"{key}_pooled_output", None)
         # Keeps the conditioning tensor reachable by name in the pooled output expression, where V{N} is the pooled output.
         field_variables.update({f"{key}_tensor": value for key, value in V_norm_tensors.items()})
 

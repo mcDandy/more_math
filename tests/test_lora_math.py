@@ -74,6 +74,34 @@ def test_lora_math_rejects_empty_inputs():
         )
 
 
+def test_lora_math_exposes_metadata_dict_in_both_modes():
+    lora = {
+        "layer_a": torch.tensor([1.0]),
+        "layer_b": torch.tensor([3.0]),
+    }
+
+    auto_result, _ = LoraMathNode.execute(
+        V={"V0": lora},
+        F={},
+        Expression='V0 + V0_metadata["layer_b"] + V0_layer_a',
+        use_compute_device=False,
+        stack=None,
+    )
+    torch.testing.assert_close(auto_result["layer_a"], torch.tensor([5.0]))
+    torch.testing.assert_close(auto_result["layer_b"], torch.tensor([7.0]))
+
+    dict_result, _ = LoraMathNode.execute(
+        V={"V0": lora},
+        F={},
+        Expression='V0 + V0_metadata["layer_b"]',
+        use_compute_device=False,
+        stack=None,
+        dict_mode=True,
+    )
+    torch.testing.assert_close(dict_result["layer_a"], torch.tensor([4.0]))
+    torch.testing.assert_close(dict_result["layer_b"], torch.tensor([6.0]))
+
+
 def test_lora_math_schema_has_expected_contract():
     schema = LoraMathNode.define_schema()
 

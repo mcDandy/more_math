@@ -1,4 +1,4 @@
-from .helper_functions import generate_dim_variables, parse_expr, as_tensor, set_f_variables, get_tensor_device, move_to_device, LazyVariableDict, make_lazy, lazy_v_variables, needed_input_names, union_keys, const_f_variables, first_input, LEGACY_ALIASES
+from .helper_functions import generate_dim_variables, parse_expr, as_tensor, set_f_variables, get_tensor_device, get_metadata_variables, move_to_device, LazyVariableDict, make_lazy, lazy_v_variables, needed_input_names, union_keys, const_f_variables, first_input, LEGACY_ALIASES
 from .Parser.UnifiedMathVisitor import MathDict, UnifiedMathVisitor
 import comfy.model_management
 import comfy.utils
@@ -55,6 +55,10 @@ def calculate_lora_dict_autogrow(Expr, V, F, pbar=None, mapping=None, stack=None
             d = move_to_device(d, compute_device)
         input_dicts[v_name] = d
 
+    field_variables = {}
+    for v_name, d in input_dicts.items():
+        field_variables.update(get_metadata_variables(v_name, d))
+
     layer_count = len(all_keys_list)
 
     result = {}
@@ -62,6 +66,7 @@ def calculate_lora_dict_autogrow(Expr, V, F, pbar=None, mapping=None, stack=None
     for layer_idx, key in enumerate(all_keys_list):
         variables = LazyVariableDict(const_f_vars)
         variables.update(const_f_alias_vars)
+        variables.update(field_variables)
 
         variables["L"] = float(layer_idx)
         variables["layer"] = float(layer_idx)
@@ -161,6 +166,8 @@ def calculate_lora_dict_dict_mode(Expr, V, F, pbar=None, mapping=None, stack=Non
             variables[alias] = F[target] if F[target] is not None else 0.0
     for name in needed_v_names:
         variables[name] = weight_dict(name)
+        if name in input_dicts:
+            variables.update(get_metadata_variables(name, input_dicts[name]))
     for alias, target in mapping.items():
         if target in variables:
             variables[alias] = variables[target]

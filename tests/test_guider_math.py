@@ -180,5 +180,31 @@ class TestMathGuider(unittest.TestCase):
         # Values from the cropped region (guider returns 3.0, crop extracts it)
         self.assertTrue(torch.all(result == 3.0))
 
+    def test_math_guider_exposes_metadata_without_invoking_guider(self):
+        class CountingGuider(MockGuider):
+            def __init__(self, value):
+                super().__init__(value)
+                self.calls = 0
+
+            def __call__(self, x, sigma, model_options={}, seed=None):
+                self.calls += 1
+                return super().__call__(x, sigma, model_options=model_options, seed=seed)
+
+        g0 = CountingGuider(100.0)
+        g0.cfg = 7.5
+        g0.model_options = {"scale": 2.0}
+        g0.original_conds = {"positive": []}
+        math_guider = MathGuider(
+            {"V0": g0},
+            {},
+            'V0_cfg + V0_model_options["scale"] + V0_metadata["cfg"] + model_options["bias"] + length(keys(V0_original_conds))',
+            "sample",
+            {},
+        )
+
+        result = math_guider(torch.zeros((1, 1, 1, 1)), torch.tensor(1.0), model_options={"bias": 3.0})
+        self.assertEqual(g0.calls, 0)
+        self.assertTrue(torch.allclose(result, torch.tensor(21.0)))
+
 if __name__ == '__main__':
     unittest.main()

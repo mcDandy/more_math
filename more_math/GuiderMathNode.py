@@ -9,6 +9,7 @@ from .helper_functions import (
     as_tensor,
     get_v_variable,
     set_f_variables,
+    get_metadata_variables,
     LazyVariableDict,
 )
 from comfy_api.latest import io
@@ -76,6 +77,17 @@ class GuiderMathNode(io.ComfyNode):
         return (guider, stack)
 
 
+def _guider_metadata(guider):
+    fields = {}
+    if hasattr(guider, "cfg"):
+        fields["cfg"] = guider.cfg
+    for name in ("model_options", "conds", "original_conds"):
+        value = getattr(guider, name, None)
+        if isinstance(value, dict):
+            fields[name] = value
+    return fields
+
+
 class MathGuider:
     def __init__(self, V, F, expression,expression1,stack):
         self.V = V
@@ -137,13 +149,13 @@ class MathGuider:
         for k, guider in self.V.items():
             lazy_g_results[k] = make_lazy(guider)
 
-        eval_samples, variables = self.setVars(x, sigma, seed, lazy_g_results)
+        eval_samples, variables = self.setVars(x, sigma, seed, lazy_g_results, model_options=model_options)
         visitor = UnifiedMathVisitor(variables, eval_samples.shape,eval_samples.device,state_storage=self.stck)
         result_tensor = visitor.visit(self.tree)
         return as_tensor(result_tensor, eval_samples.shape).to(x.device)
 
 
-    def setVars(self, x, sigma, seed, g_results):
+    def setVars(self, x, sigma, seed, g_results, model_options=None):
         eval_samples = x
         ndim = eval_samples.ndim
 
@@ -217,6 +229,12 @@ class MathGuider:
             variables["V_count"] = variables["Vcnt"]
 
         set_f_variables(variables, self.F)
+
+        for k, guider in self.V.items():
+            if guider is not None:
+                variables.update(get_metadata_variables(k, _guider_metadata(guider)))
+        if model_options is not None:
+            variables["model_options"] = model_options
 
         variables.update(generate_dim_variables(eval_samples))
         return eval_samples,variables

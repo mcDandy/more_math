@@ -330,6 +330,29 @@ def test_model_math_length_mismatch_do_nothing():
     assert "extra.weight" not in patches
 
 
+def test_model_math_exposes_patcher_metadata_fields():
+    a = MockModelPatcher({"layer1.weight": torch.tensor([1.0, 2.0])})
+    a.model_options = {"scale": 2.0}
+    a.attachments = {"flag": 1.0}
+
+    patches = ModelMathNode.execute(
+        Expression='V0 + V0_model_options["scale"] + V0_metadata["attachments"]["flag"] + length(keys(V0_patches))',
+        V={"V0": a},
+        F={},
+        use_compute_device=False,
+    )[0].patches
+    assert torch.allclose(patches["layer1.weight"][0], torch.tensor([3.0, 3.0]))
+
+    dict_patches = ModelMathNode.execute(
+        Expression='V0 + V0_attachments["flag"]',
+        V={"V0": a},
+        F={},
+        use_compute_device=False,
+        dict_mode=True,
+    )[0].patches
+    assert torch.allclose(dict_patches["layer1.weight"][0], torch.tensor([1.0, 1.0]))
+
+
 if __name__ == "__main__":
     test_model_math_simple_add()
     test_model_math_zero_default()
@@ -344,4 +367,5 @@ if __name__ == "__main__":
     test_model_math_length_mismatch_error()
     test_model_math_length_mismatch_tile()
     test_model_math_length_mismatch_do_nothing()
+    test_model_math_exposes_patcher_metadata_fields()
     print("All ModelMathNode tests passed!")

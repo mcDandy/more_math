@@ -381,7 +381,7 @@ def set_f_variables(variables, f_dict):
 
 def get_field_variables(input_name, fields):
     """Expose mapping fields with valid variable names as inputName_field variables."""
-    if not re.fullmatch(r"V[0-9]+", input_name) or not isinstance(fields, dict):
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", input_name) or not isinstance(fields, dict):
         return {}
 
     return {
@@ -397,7 +397,7 @@ def get_metadata_variables(input_name, metadata):
     `input_name_metadata` is the whole mapping, even when the input has a field named
     `metadata`; that field stays reachable as `input_name_metadata["metadata"]`.
     """
-    if not re.fullmatch(r"V[0-9]+", input_name) or not isinstance(metadata, dict):
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", input_name) or not isinstance(metadata, dict):
         return {}
 
     return get_field_variables(input_name, metadata) | {f"{input_name}_metadata": metadata}

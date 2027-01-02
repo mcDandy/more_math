@@ -150,6 +150,20 @@ def test_audio_node_reads_named_fields():
     assert torch.equal(result["waveform"], torch.full((1, 2, 8), 6.0))
     assert result["sample_rate"] == 16000
 
+def test_audio_node_defaults_missing_sample_rate_field():
+    audio = {"waveform": torch.ones((1, 2, 4))}
+
+    result_list, _ = AudioMathNode.execute(
+        V={"V0": audio},
+        F={},
+        Expression="V0_waveform + V0_sample_rate - V0sr",
+        length_mismatch="error",
+        use_compute_device=False,
+    )
+
+    assert torch.equal(result_list[0]["waveform"], torch.ones((1, 2, 4)))
+    assert result_list[0]["sample_rate"] == 44100
+
 def test_video_node_reads_named_fields():
     video = InputImpl.VideoFromComponents(
         Types.VideoComponents(
@@ -174,6 +188,36 @@ def test_video_node_reads_named_fields():
     assert float(components.frame_rate) == 24.0
     assert components.metadata == {"author": 3.0}
 
+def test_video_node_fetches_components_once_per_input():
+    class CountingVideo:
+        def __init__(self, components):
+            self._components = components
+            self.calls = 0
+
+        def get_components(self):
+            self.calls += 1
+            return self._components
+
+    video = CountingVideo(
+        Types.VideoComponents(
+            images=torch.ones(2, 3, 4, 4),
+            frame_rate=Fraction(24, 1),
+            audio={"waveform": torch.ones(1, 2, 8), "sample_rate": 48000},
+            metadata={"author": 2.0},
+        )
+    )
+
+    result, _ = VideoMathNode.execute(
+        V={"V0": video},
+        F={},
+        Expression="V0_images + V0_frame_rate",
+        Expression_pi="V0_audio",
+        use_compute_device=False,
+    )
+
+    assert video.calls == 1
+    assert torch.equal(result.get_components().images, torch.full((2, 3, 4, 4), 25.0))
+
 if __name__ == "__main__":
     test_normalize_broadcast_unit_dim()
     test_normalize_pad_unit_dim()
@@ -184,5 +228,7 @@ if __name__ == "__main__":
     test_latent_node_reads_named_fields_without_changing_them()
     test_latent_node_field_names_belong_to_one_input()
     test_audio_node_reads_named_fields()
+    test_audio_node_defaults_missing_sample_rate_field()
     test_video_node_reads_named_fields()
+    test_video_node_fetches_components_once_per_input()
     print("All comprehensive broadcasting tests passed!")

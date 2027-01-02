@@ -1606,6 +1606,9 @@ class UnifiedMathVisitor(MathExprVisitor):
     def visitMovingSumFunc(self, ctx):
         return (yield from self._window_func(ctx, torch.sum))
 
+    def visitMovingMedianFunc(self, ctx):
+        return (yield from self._window_func(ctx, lambda x, dim: torch.median(x, dim=dim).values))
+
     def visitMovingStdFunc(self, ctx):
         def sample_std(value, dim):
             if value.shape[dim] <= 1:
@@ -1673,6 +1676,13 @@ class UnifiedMathVisitor(MathExprVisitor):
             result = value.masked_fill(~mask, 0).sum(dim=dim)
             if operation == "mean":
                 result = result / count.clamp_min(1)
+        elif operation == "std":
+            values = value.float()
+            count_keep = mask.sum(dim=dim, keepdim=True)
+            mean_keep = values.masked_fill(~mask, 0).sum(dim=dim, keepdim=True) / count_keep.clamp_min(1)
+            squared = (values - mean_keep).square().masked_fill(~mask, 0).sum(dim=dim, keepdim=True)
+            result = (squared / (count_keep - 1).clamp_min(1)).sqrt()
+            result = torch.where(count_keep > 1, result, 0).reshape(tuple(size for axis, size in enumerate(value.shape) if axis not in normalized_dims))
         elif any(value.shape[axis] == 0 for axis in normalized_dims):
             output_shape = tuple(size for axis, size in enumerate(value.shape) if axis not in normalized_dims)
             result = value.new_zeros(output_shape)
@@ -1694,6 +1704,9 @@ class UnifiedMathVisitor(MathExprVisitor):
 
     def visitMaskedMeanFunc(self, ctx):
         return (yield from self._masked_reduce(ctx, "mean"))
+
+    def visitMaskedStdFunc(self, ctx):
+        return (yield from self._masked_reduce(ctx, "std"))
 
     def visitMaskedMinFunc(self, ctx):
         return (yield from self._masked_reduce(ctx, "min"))

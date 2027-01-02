@@ -3311,6 +3311,15 @@ class MathExprListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by MathExprParser#MovingMedianFunc.
+    def enterMovingMedianFunc(self, ctx:MathExprParser.MovingMedianFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#MovingMedianFunc.
+    def exitMovingMedianFunc(self, ctx:MathExprParser.MovingMedianFuncContext):
+        pass
+
+
     # Enter a parse tree produced by MathExprParser#MovingSumFunc.
     def enterMovingSumFunc(self, ctx:MathExprParser.MovingSumFuncContext):
         pass
@@ -3380,6 +3389,15 @@ class MathExprListener(ParseTreeListener):
 
     # Exit a parse tree produced by MathExprParser#MaskedMeanFunc.
     def exitMaskedMeanFunc(self, ctx:MathExprParser.MaskedMeanFuncContext):
+        pass
+
+
+    # Enter a parse tree produced by MathExprParser#MaskedStdFunc.
+    def enterMaskedStdFunc(self, ctx:MathExprParser.MaskedStdFuncContext):
+        pass
+
+    # Exit a parse tree produced by MathExprParser#MaskedStdFunc.
+    def exitMaskedStdFunc(self, ctx:MathExprParser.MaskedStdFuncContext):
         pass
 
 

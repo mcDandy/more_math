@@ -238,10 +238,11 @@ You can also get the node from comfy manager under the name of More math.
 - `smax(x, ...[, dims])`: scalar maximum across inputs; optionally reduce the first tensor/list input across `dims`.
 - `weighted_mean(x, weights, [dims])`: computes `sum(x * weights) / sum(weights)` globally or along one or more dimensions; raises an error if a reduction's weights sum to zero.
 - `masked_sum(x, mask, [dims])` / `masked_mean`: reduce only entries where `mask` is nonzero; the mask broadcasts to `x`, and empty selections return zero.
+- `masked_std(x, mask, [dims])`: sample standard deviation over selected entries; empty and singleton selections return zero.
 - `masked_min(x, mask, [dims])` / `masked_max`: minimum or maximum of selected entries; empty selections return zero.
 - `masked_normalize(x, mask, [p], [dim], [eps])`: normalize selected values along `dim` (default `-1`); unselected values are zero.
 - `window(x, size, [step], [dim])`: extract sliding windows along `dim` (default `-1`); `step` defaults to `size`. The window axis is appended to the result.
-- `moving_sum(x, size, [step], [dim])`, `moving_mean`, `moving_std`, `moving_min`, `moving_max`: reduce each sliding window along its appended window axis. `moving_std` uses sample standard deviation and returns zero for size-one windows.
+- `moving_sum(x, size, [step], [dim])`, `moving_mean`, `moving_median`, `moving_std`, `moving_min`, `moving_max`: reduce each sliding window along its appended window axis. `moving_std` uses sample standard deviation and returns zero for size-one windows.
 
 #### 2.3 Sorting / Selection / Indices
 - `sort(x, [descending], [dim])`: tensors are sorted along the specified dimension (`dim`); if `dim` is not specified, it defaults to the last dimension (`dim=-1`); lists use Python sorting.

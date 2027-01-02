@@ -1844,6 +1844,11 @@ class MathExprVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by MathExprParser#MovingMedianFunc.
+    def visitMovingMedianFunc(self, ctx:MathExprParser.MovingMedianFuncContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by MathExprParser#MovingSumFunc.
     def visitMovingSumFunc(self, ctx:MathExprParser.MovingSumFuncContext):
         return self.visitChildren(ctx)
@@ -1881,6 +1886,11 @@ class MathExprVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by MathExprParser#MaskedMeanFunc.
     def visitMaskedMeanFunc(self, ctx:MathExprParser.MaskedMeanFuncContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by MathExprParser#MaskedStdFunc.
+    def visitMaskedStdFunc(self, ctx:MathExprParser.MaskedStdFuncContext):
         return self.visitChildren(ctx)
 
 

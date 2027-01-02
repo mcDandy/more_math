@@ -182,8 +182,14 @@ def calculate_lora_dict_dict_mode(Expr, V, F, pbar=None, mapping=None, stack=Non
     if tuple(result) != tuple(all_keys):
         raise ValueError("Dictionary mode expressions must preserve all LoRA keys")
 
-    if compute_device is not None and original_device is not None and original_device != compute_device:
-        result = {key: value.to(device=original_device) for key, value in result.items()}
+    normalized_result = {}
+    for key, value in result.items():
+        if not torch.is_tensor(value):
+            value = torch.full_like(references[key], value)
+        if compute_device is not None and original_device is not None and original_device != compute_device:
+            value = value.to(device=original_device)
+        normalized_result[key] = value
+    result = normalized_result
     if pbar is not None:
         pbar.update(len(result))
-    return dict(result)
+    return result

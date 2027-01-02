@@ -225,8 +225,9 @@ class MathGuider:
                 evaluated_g_results = {k: variables[k] for k in g_results.keys()}
                 v_stacked, v_cnt = get_v_variable(evaluated_g_results)
                 return float(v_cnt)
-            variables["Vcnt"] = make_lazy_var(lazy_v_cnt)
-            variables["V_count"] = variables["Vcnt"]
+            lazy_v_count = make_lazy_var(lazy_v_cnt)
+            variables["Vcnt"] = lazy_v_count
+            variables["V_count"] = lazy_v_count
 
         set_f_variables(variables, self.F)
 
